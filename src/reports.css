@@ -51,6 +51,13 @@ button.rep-expand:focus-visible { outline: 2px solid var(--primary); outline-off
 .rep-chev { width: 16px; height: 16px; margin-left: auto; color: var(--text-secondary); transition: transform .15s; flex-shrink: 0; }
 .rep-expand[aria-expanded="true"] .rep-chev { transform: rotate(180deg); }
 .rep-section-row { align-items: flex-start; }
+/* A platform's sections in one group with its own switch; the sections sit inside on white. */
+.rep-group { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--grey-light); min-width: 0; }
+.rep-group-head { display: flex; align-items: flex-start; gap: 14px; padding: 12px 14px; min-width: 0; }
+.rep-group-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 15px; font-weight: 800; cursor: pointer; overflow-wrap: anywhere; }
+.rep-group-title > span { min-width: 0; }
+.rep-group-title svg.logo { width: 18px; height: 18px; flex-shrink: 0; }
+.rep-group-list { padding: 0 10px 10px; }
 .rep-section-toggle { margin-top: 2px; }
 .toggle input:disabled + span { cursor: not-allowed; background: #E4E4E4; box-shadow: inset 0 0 0 1px #B8B8B8; }
 .toggle input:disabled + span::before { box-shadow: 0 0 0 1px #B8B8B8; }
@@ -99,9 +106,14 @@ label.rep-block-title { cursor: pointer; }
 /* ---------- PDF viewer ---------- */
 .rep-viewer { position: fixed; inset: var(--devbar-h) 0 0 0; z-index: 900; display: flex; flex-direction: column; background: #525659; }
 .rep-viewer-bar { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.rep-viewer-bar > .grow { flex: 1 1 280px; min-width: 0; }
 .rep-viewer-title { font-weight: 700; overflow-wrap: anywhere; }
 .rep-viewer-sub { font-size: 12px; color: var(--text-secondary); }
 .rep-viewer-month { width: auto; min-width: 170px; }
+/* The set-up changed since the PDF was generated: a warning strip under the bar, with Regenerate or Preview. */
+.rep-viewer-stale { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 20px; background: var(--warning-bg); border-bottom: 1px solid var(--warning); color: #7A4300; font-size: 13px; }
+.rep-viewer-stale > svg.lucide { width: 18px; height: 18px; flex-shrink: 0; }
+.rep-viewer-stale .grow { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
 .rep-viewer-scroll { flex: 1; overflow: auto; padding: 24px; }
 .rep-pages { display: flex; flex-direction: column; align-items: center; gap: 24px; }
 
@@ -111,9 +123,16 @@ label.rep-block-title { cursor: pointer; }
 .rep-page { width: 1123px; height: 794px; background: #fff; color: var(--rep-ink); position: relative; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 2px 12px rgba(0, 0, 0, .35); flex-shrink: 0; font-family: var(--font-body); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .rep-page-head, .rep-page-foot { display: flex; justify-content: space-between; gap: 24px; padding: 0 48px; font-size: 11px; color: var(--rep-muted); letter-spacing: .5px; }
 .rep-sample-tag { height: 20px; padding: 0 10px; font-size: 11px; }
-.rep-page-head { height: 44px; align-items: flex-end; border-bottom: 1px solid var(--rep-line); padding-bottom: 8px; margin: 0 48px; padding-left: 0; padding-right: 0; }
+.rep-page-head { height: 44px; align-items: center; background: var(--rep-plum-deep); color: #fff; }
+/* The OOm banner across the top of every page: the brand big on the left, the client, report and dates on the right. */
+.rep-page-brand { font-family: var(--font-head); font-weight: 800; font-size: 22px; letter-spacing: 0; }
+.rep-page-title { margin-left: auto; opacity: .92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rep-page-range { font-weight: 700; white-space: nowrap; }
+/* The section's platform on every page: a white tag in the banner, so a page read on its own says whose numbers it holds. */
+.rep-page-plat { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 4px 12px 4px 8px; border-radius: 999px; background: #fff; color: var(--rep-plum-deep); font-size: 13px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+.rep-page-plat svg.logo { width: 16px; height: 16px; flex-shrink: 0; }
 .rep-page-foot { height: 36px; align-items: center; margin-top: auto; }
-.rep-page-foot span:first-child { font-family: var(--font-head); font-weight: 700; color: var(--rep-wine); }
+.rep-page-foot span:first-child { font-weight: 700; color: var(--rep-wine); }
 .rep-page-body { padding: 20px 48px 0; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .rep-h2 { font-family: var(--font-head); font-size: 18px; line-height: 22px; margin: 0; color: var(--rep-ink); overflow-wrap: anywhere; }
 .rep-cont { font-weight: 400; color: var(--rep-muted); font-size: 14px; }
@@ -172,13 +191,15 @@ label.rep-block-title { cursor: pointer; }
 .rep-caption { -webkit-line-clamp: 3; }
 /* Section heading: starts a page. */
 .rep-section { border-left: 4px solid var(--rep-wine); padding: 2px 0 2px 14px; }
-.rep-section-title { font-family: var(--font-head); font-size: 22px; line-height: 28px; margin: 0; color: var(--rep-plum); overflow-wrap: anywhere; }
+.rep-section-title { display: flex; align-items: center; gap: 10px; font-family: var(--font-head); font-size: 22px; line-height: 28px; margin: 0; color: var(--rep-plum); overflow-wrap: anywhere; }
+.rep-section-title > span { min-width: 0; }
+.rep-section-title svg.logo { width: 22px; height: 22px; flex-shrink: 0; }
 .rep-section-note { margin: 4px 0 0; font-size: 12px; line-height: 17px; color: #4A4A4A; max-width: 900px; overflow-wrap: anywhere; }
 
 /* Cover */
 .rep-page-cover { background: radial-gradient(ellipse at 90% 0%, rgba(255, 255, 255, .14) 0%, transparent 55%), linear-gradient(135deg, var(--rep-plum-deep) 0%, var(--rep-plum) 55%, var(--rep-wine) 100%); color: #fff; }
 .rep-cover { display: flex; flex-direction: column; height: 100%; padding: 56px 72px; }
-.rep-cover-brand { font-family: var(--font-head); font-weight: 700; font-size: 26px; }
+.rep-cover-brand { font-family: var(--font-head); font-weight: 800; font-size: 44px; line-height: 1; }
 .rep-cover-main { margin-top: auto; }
 .rep-cover-kicker { font-size: 16px; letter-spacing: 2px; text-transform: uppercase; opacity: .9; }
 .rep-cover-client { font-family: var(--font-head); font-weight: 700; font-size: 54px; line-height: 60px; margin: 12px 0; overflow-wrap: anywhere; }
@@ -206,8 +227,8 @@ label.rep-block-title { cursor: pointer; }
 .btn.btn-sm svg.lucide { width: 14px; height: 14px; }
 .rep-actions { display: grid; grid-template-columns: 112px 112px 128px; gap: 8px; justify-content: end; align-items: center; }
 .rep-actions .btn { width: 100%; justify-content: center; }
-.rep-actions .rep-not-ready { grid-column: 1 / 3; text-align: center; }
-.rep-not-ready { font-size: 12px; white-space: nowrap; }
+.rep-actions .rep-not-ready { grid-column: 1 / -1; text-align: center; }
+.rep-not-ready { font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
 /* Status pills: dark text on a tint, with a border, so they stand out and stay readable. */
 .rep-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid; font-size: 11px; font-weight: 700; letter-spacing: .4px; white-space: nowrap; }
 .rep-pill.is-sent { background: #E4F6EA; color: #1C6334; border-color: #9DD8B2; }
@@ -220,7 +241,7 @@ label.rep-block-title { cursor: pointer; }
 .rep-upcoming-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 10px; border-radius: var(--r-pill); font-size: 11px; font-weight: 700; letter-spacing: .5px; white-space: nowrap; }
 .rep-upcoming-badge { background: var(--tint); color: #1A4F8F; margin-left: 8px; vertical-align: 2px; }
 /* Sent Reports: month and send time stay on one line; a failure reason wraps in a narrower column. */
-.rep-history td:nth-child(1), .rep-history td:nth-child(3) { white-space: nowrap; }
+.rep-history td:nth-child(1), .rep-history td:nth-child(3) .cell-sub { white-space: nowrap; }
 .rep-history .rep-reason { max-width: 240px; }
 .rep-history .cell-sub { font-size: 12px; line-height: 16px; }
 
@@ -246,6 +267,12 @@ label.rep-block-title { cursor: pointer; }
 .rep-send-type-name { font-weight: 700; font-size: 14px; }
 .rep-send-file { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; min-width: 0; }
 .rep-send-file svg.lucide { width: 12px; height: 12px; flex-shrink: 0; }
+/* Under a report whose set-up changed since it was generated: which version is sent, and the switch to the other. */
+.rep-send-type-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rep-send-stale { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-left: 26px; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.rep-send-stale.is-original { color: #7A4300; }
+.rep-send-stale svg.lucide { width: 12px; height: 12px; flex-shrink: 0; }
+.rep-link-btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: #1A63C9; text-decoration: underline; cursor: pointer; }
 /* Recipients and Email: two panels side by side; one column on narrow screens. */
 .rep-send-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .rep-send-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
@@ -271,3 +298,14 @@ label.rep-block-title { cursor: pointer; }
 .rep-filter-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px 0 12px; border-radius: var(--r-pill); background: var(--tint); color: #1A4F8F; font-size: 12px; font-weight: 700; }
 .rep-filter-chip .chip-remove { cursor: pointer; padding: 2px; }
 .rep-filter-chip svg.lucide { width: 14px; height: 14px; }
+
+/* One-off edits: the badge in the PDF viewer, the line in the Report Log and the edit dialog. */
+.rep-edited-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 10px; border-radius: var(--r-pill); font-size: 11px; font-weight: 700; letter-spacing: .5px; white-space: nowrap; background: #EFE6FB; color: #4B2A86; margin-left: 8px; vertical-align: 2px; }
+.rep-edited-line { color: #4B2A86; }
+.rep-once-edited { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 10px 14px; margin-bottom: 16px; border-radius: var(--r-md); background: #F4EEFC; color: #4B2A86; font-size: 13px; }
+.rep-once-edited svg.lucide { width: 16px; height: 16px; flex-shrink: 0; }
+.rep-once-edited .grow { flex: 1 1 200px; min-width: 0; }
+.rep-once-err { margin-bottom: 12px; }
+.rep-once-also { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.rep-once-also input { width: 16px; height: 16px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--primary); }
+.rep-once-also .field-hint { display: block; margin-top: 2px; }

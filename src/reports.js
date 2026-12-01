@@ -1,5 +1,5 @@
-// Galaxis Hub Reporting — Monthly Reports: two fixed PDF reports per client, SEM (Google Ads) and SMM (Facebook Page,
-// Instagram and Meta Ads), sent automatically to the client's recipients. The sections and their order are fixed; the
+// Galaxis Hub Reporting — Monthly Reports: two fixed PDF reports per client, Performance Marketing (Google Ads and Meta
+// Ads) and Social Media Marketing (Facebook Page, Instagram and boosted posts), sent automatically to the client's recipients. The sections and their order are fixed; the
 // AM only turns sections, and table columns, on or off. Agency only: client users never see this page, only the PDF.
 // Owns src/reports.js + src/reports.css. Every global here is prefixed `rep`.
 //
@@ -8,8 +8,8 @@
 //   building-2         Organisation page       users              Team & Access page
 //   blocks             Integrations page       cable              Ad Accounts page (agency)
 //   eye-off            Agency only (hidden from client users)
-//   search-check       SEM Report              thumbs-up          SMM Report
-//   calendar-cog       Schedule & Recipients   history            Sent Reports
+//   trending-up        Performance Marketing Report               thumbs-up          Social Media Marketing Report
+//   calendar-cog       Schedule & Recipients   history            Report Log
 //   calendar-clock     Next scheduled send     info               Explanatory note
 //   eye                View / preview a report send               Send or resend the email
 //   refresh-cw         Retry (regenerate) a report                ban    Cancel a send
@@ -21,6 +21,7 @@
 //   chevrons-up-down   Expand all              chevrons-down-up   Collapse all
 //   x                  Remove / close / clear  plus               Add
 //   rotate-ccw         Reset the schedule to its default
+//   sliders-horizontal Edit one report not sent yet (one-off)
 //   paperclip          Attachments             download           Download PDF
 //   mail               Recipient added (toast) search             Search
 //   user               Account menu            home               Go to My Workspace
@@ -33,6 +34,8 @@
 // =====================================================================
 const REP_ADS = ['google', 'meta'];
 const REP_PLATFORM = { google: 'Google Ads', meta: 'Meta Ads', facebook: 'Facebook Page', instagram: 'Instagram' };
+// A report's sections are grouped by platform (consecutive sections from one source), with one switch for the group.
+const REP_GROUP = { google: 'Google Ads', meta: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram' };
 function repIsAds(p) { return REP_ADS.includes(p); }
 function repSources(wsId) { return [...wsPlatforms(wsId), ...wsSocial(wsId)]; }
 function repHas(wsId, p) { return repSources(wsId).includes(p); }
@@ -119,7 +122,7 @@ const REP_DIMS = {
 // impression share. A table is sorted by the first number column turned on (e.g. Impr., else Clicks, else CTR),
 // highest first; a table with no number column turned on is sorted by impressions.
 // Chart: { id, kind: 'chart', chart, platform, category, title, metric, metric2, metrics (summary cards it can show, in order), off (of those, off until the AM turns them on) }
-// Defaults for a new client are general: the summary, all-campaign and Search sections are on (every SEM client runs Search); sections and charts marked
+// Defaults for a new client are general: the summary, all-campaign and Search sections are on (every Google Ads client runs Search); sections and charts marked
 // hidden (campaign types, detail tables) start off, for the AM to turn on where they apply.
 // =====================================================================
 // off: columns that start off, for the AM to turn on.
@@ -148,8 +151,8 @@ const REP_M_LEADS = ['reach', 'impressions', 'freq', 'allClicks', 'clicks', 'ctr
 const REP_M_SALES = ['reach', 'impressions', 'freq', 'allClicks', 'clicks', 'ctrAll', 'ctr', 'cpc', 'lpv', 'cpm', 'spend', 'purchases', 'convValue', 'pRoas'];
 const REP_RSA_NOTE = 'Google combines each search ad’s headlines and descriptions automatically, so an ad’s results cover every combination it showed. The text below is the ad as written.';
 const REP_TYPES = {
-  sem: { id: 'sem', name: 'SEM Report', short: 'SEM', icon: 'search-check', file: 'SEM-Report', needs: 'a Google Ads account', needsShort: 'Google Ads', desc: 'Search engine marketing: the client’s Google Ads campaigns, search ads, keywords and search terms.', sections: [
-    { id: 'overview', title: 'Overall Performance', note: 'All your Google Ads campaigns this month.', source: 'google', blocks: [
+  pm: { id: 'pm', name: 'Performance Marketing Report', short: 'PM', icon: 'trending-up', file: 'Performance-Marketing-Report', needs: 'a Google Ads or Meta Ads account', needsShort: 'Google Ads or Meta Ads', desc: 'Paid advertising: the client’s Google Ads and Meta Ads campaigns, ads, keywords and search terms, in one report.', sections: [
+    { id: 'overview', title: 'Google Ads Overview', note: 'All your Google Ads campaigns this month.', source: 'google', blocks: [
       repC('g-kpis', 'summary', 'google', 'Summary cards', { metrics: ['impressions', 'clicks', 'ctr', 'cpc', 'spend', 'is', 'conversions', 'cvr', 'cpa', 'convValue'], off: ['cpa', 'convValue'] }),
       repC('g-trend', 'trend', 'google', 'Impressions and clicks by day', { metric: 'impressions', metric2: 'clicks' })] },
     { id: 'campaigns', title: 'Campaign Performance', source: 'google', blocks: [
@@ -180,8 +183,19 @@ const REP_TYPES = {
     { id: 'display', hidden: true, title: 'Display Campaigns', source: 'google', blocks: [...repTrends('g-d', 'google', 'display', true), repT('g-d-camps', 'google', 'display', 'campaign', 'Display campaigns', REP_G_DISPLAY)] },
     { id: 'youtube', hidden: true, title: 'YouTube Campaigns', source: 'google', blocks: [...repTrends('g-yt', 'google', 'youtube', true), repT('g-yt-camps', 'google', 'youtube', 'campaign', 'YouTube campaigns', REP_G_YOUTUBE)] },
     { id: 'app', hidden: true, title: 'App Install Campaigns', source: 'google', blocks: [...repTrends('g-app', 'google', 'app', true), repT('g-app-camps', 'google', 'app', 'campaign', 'App install campaigns', REP_G_APP)] },
+    { id: 'metaOverview', title: 'Meta Ads Overview', note: 'Your paid Facebook and Instagram campaigns this month.', source: 'meta', blocks: [
+      repC('m-kpis', 'summary', 'meta', 'Summary cards', { metrics: ['reach', 'impressions', 'freq', 'clicks', 'ctr', 'cpc', 'spend'], off: ['freq', 'cpc'] }),
+      repC('m-trend', 'trend', 'meta', 'Impressions and link clicks by day', { metric: 'impressions', metric2: 'clicks' }),
+      repC('m-demo', 'demo', 'meta', 'Impressions by age and gender', { metric: 'impressions' })] },
+    { id: 'metaAds', title: 'All Meta Ads', source: 'meta', blocks: [
+      repT('m-ads', 'meta', 'all', 'ad', 'Ads', ['reach', 'impressions', 'clicks', 'ctr', 'cpc', 'spend'])] },
+    { id: 'metaAwareness', hidden: true, title: 'Awareness Campaigns', source: 'meta', blocks: [...repTrends('m-aw', 'meta', 'awareness', true), repT('m-aw-camps', 'meta', 'awareness', 'campaign', 'Awareness campaigns', REP_M_AWARENESS)] },
+    { id: 'metaTraffic', hidden: true, title: 'Traffic Campaigns', source: 'meta', blocks: [...repTrends('m-tr', 'meta', 'traffic', true), repT('m-tr-camps', 'meta', 'traffic', 'campaign', 'Traffic campaigns', REP_M_TRAFFIC)] },
+    { id: 'metaEngagement', hidden: true, title: 'Engagement Campaigns', source: 'meta', blocks: [...repTrends('m-en', 'meta', 'engagement', true), repT('m-en-camps', 'meta', 'engagement', 'campaign', 'Engagement campaigns', REP_M_ENGAGEMENT)] },
+    { id: 'metaLeads', hidden: true, title: 'Lead Generation Campaigns', source: 'meta', blocks: [...repTrends('m-ld', 'meta', 'leads', true), repT('m-ld-camps', 'meta', 'leads', 'campaign', 'Lead generation campaigns', REP_M_LEADS)] },
+    { id: 'metaSales', hidden: true, title: 'Sales Campaigns', source: 'meta', blocks: [...repTrends('m-sa', 'meta', 'sales', true), repT('m-sa-camps', 'meta', 'sales', 'campaign', 'Sales campaigns', REP_M_SALES)] },
   ] },
-  smm: { id: 'smm', name: 'SMM Report', short: 'SMM', icon: 'thumbs-up', file: 'SMM-Report', needs: 'a Facebook Page, Instagram account or Meta Ads account', needsShort: 'Meta', desc: 'Social media marketing: the client’s Facebook Page and Instagram posts and followers, and their Meta Ads.', sections: [
+  smm: { id: 'smm', name: 'Social Media Marketing Report', short: 'SMM', icon: 'thumbs-up', requires: ['facebook', 'instagram'], file: 'Social-Media-Marketing-Report', needs: 'a Facebook Page or Instagram account', needsShort: 'Facebook or Instagram', desc: 'Organic social: the client’s Facebook Page and Instagram posts and followers, and the posts boosted with Meta Ads.', sections: [
     { id: 'facebook', title: 'Facebook Page', note: 'Your Facebook Page this month.', source: 'facebook', blocks: [
       repC('f-kpis', 'summary', 'facebook', 'Summary cards', { metrics: ['followers', 'newFollows', 'posts', 'views', 'viewers', 'reactions', 'comments', 'shares', 'engagements', 'engRate'], off: ['reactions', 'comments', 'shares', 'engRate'] }),
       repC('f-fol', 'followers', 'facebook', 'Followers over time'), repC('f-fol-m', 'followersMonth', 'facebook', 'Followers this month')] },
@@ -192,23 +206,18 @@ const REP_TYPES = {
       repC('i-demo', 'demo', 'instagram', 'Audience by age and gender', { metric: 'reach' })] },
     { id: 'igPosts', title: 'Instagram Posts', source: 'instagram', blocks: [
       repT('i-posts', 'instagram', 'all', 'post', 'Posts and reels', ['views', 'reach', 'likes', 'comments', 'shares', 'saves', 'engagements', 'engRate', 'avgWatch', 'totalWatch'], { off: ['avgWatch', 'totalWatch'] })] },
-    { id: 'metaOverview', title: 'Meta Ads', note: 'Your paid Facebook and Instagram campaigns this month.', source: 'meta', blocks: [
-      repC('m-kpis', 'summary', 'meta', 'Summary cards', { metrics: ['reach', 'impressions', 'freq', 'clicks', 'ctr', 'cpc', 'spend'], off: ['freq', 'cpc'] }),
-      repC('m-trend', 'trend', 'meta', 'Impressions and link clicks by day', { metric: 'impressions', metric2: 'clicks' }),
-      repC('m-demo', 'demo', 'meta', 'Impressions by age and gender', { metric: 'impressions' })] },
-    { id: 'metaAds', title: 'All Ads', source: 'meta', blocks: [
-      repT('m-ads', 'meta', 'all', 'ad', 'Ads', ['reach', 'impressions', 'clicks', 'ctr', 'cpc', 'spend'])] },
-    { id: 'metaAwareness', hidden: true, title: 'Awareness Campaigns', source: 'meta', blocks: [...repTrends('m-aw', 'meta', 'awareness', true), repT('m-aw-camps', 'meta', 'awareness', 'campaign', 'Awareness campaigns', REP_M_AWARENESS)] },
-    { id: 'metaTraffic', hidden: true, title: 'Traffic Campaigns', source: 'meta', blocks: [...repTrends('m-tr', 'meta', 'traffic', true), repT('m-tr-camps', 'meta', 'traffic', 'campaign', 'Traffic campaigns', REP_M_TRAFFIC)] },
-    { id: 'metaEngagement', hidden: true, title: 'Engagement Campaigns', source: 'meta', blocks: [...repTrends('m-en', 'meta', 'engagement', true), repT('m-en-camps', 'meta', 'engagement', 'campaign', 'Engagement campaigns', REP_M_ENGAGEMENT)] },
-    { id: 'metaLeads', hidden: true, title: 'Lead Generation Campaigns', source: 'meta', blocks: [...repTrends('m-ld', 'meta', 'leads', true), repT('m-ld-camps', 'meta', 'leads', 'campaign', 'Lead generation campaigns', REP_M_LEADS)] },
-    { id: 'metaSales', hidden: true, title: 'Sales Campaigns', source: 'meta', blocks: [...repTrends('m-sa', 'meta', 'sales', true), repT('m-sa-camps', 'meta', 'sales', 'campaign', 'Sales campaigns', REP_M_SALES)] },
+    // Boosted posts: Meta ads that promote an existing Facebook or Instagram post (in the Marketing API, an ad whose
+    // creative has an effective_object_story_id). The mock uses the Engagement campaigns' ads.
+    { id: 'boosted', title: 'Boosted Posts', note: 'Facebook and Instagram posts promoted with Meta Ads this month.', source: 'meta', blocks: [
+      repC('b-kpis', 'summary', 'meta', 'Summary cards', { category: 'engagement', metrics: ['reach', 'impressions', 'engagements', 'spend'] }),
+      repT('b-posts', 'meta', 'engagement', 'ad', 'Boosted posts', ['reach', 'impressions', 'engagements', 'reactions', 'comments', 'shares', 'spend'], { off: ['impressions'] })] },
   ] }
 };
 const REP_TYPE_IDS = Object.keys(REP_TYPES);
 function repTypeSources(type) { return [...new Set(REP_TYPES[type].sections.map(s => s.source))]; }
-// A report can be sent when at least one of its sources is linked.
-function repTypeOk(wsId, type) { return repTypeSources(type).some(p => repHas(wsId, p)); }
+// A report can be sent when at least one of its sources is linked (Social Media Marketing: Facebook or Instagram, as
+// boosted posts alone aren't a social media report).
+function repTypeOk(wsId, type) { return (REP_TYPES[type].requires || repTypeSources(type)).some(p => repHas(wsId, p)); }
 function repSourceList(list) { const n = list.map(p => REP_PLATFORM[p]); return n.length > 1 ? `${n.slice(0, -1).join(', ')} or ${n[n.length - 1]}` : n[0]; }
 
 // =====================================================================
@@ -221,12 +230,14 @@ function repMonthKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).
 function repAddMonths(month, n) { const [y, m] = month.split('-').map(Number); return repMonthKey(new Date(y, m - 1 + n, 1)); }
 function repMonthDays(month) { const [y, m] = month.split('-').map(Number); return new Date(y, m, 0).getDate(); }
 function repMonthLabel(month) { const [y, m] = month.split('-').map(Number); return `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} ${y}`; }
+// The dates a report covers, e.g. "1 – 31 October 2026".
+function repRangeLabel(month) { return `1 – ${repMonthDays(month)} ${repMonthLabel(month)}`; }
 function repLastMonth() { return repAddMonths(repMonthKey(repToday()), -1); }
 // A client's reports for `month` are sent on cfg.sendDay of the following month at cfg.sendHour:00 (Singapore time).
 // Default: the 3rd at 12:00, by when most late conversions have come in. Days stop at the 28th so every month has one.
 const REP_SEND_DAY = 3, REP_SEND_HOUR = 12;
 function repSendDate(month, cfg) { const [y, m] = month.split('-').map(Number); return new Date(y, m, cfg?.sendDay ?? REP_SEND_DAY, cfg?.sendHour ?? REP_SEND_HOUR, 0); }
-function repHourLabel(h) { return `${h % 12 || 12}:00 ${h < 12 ? 'am' : 'pm'}`; }
+function repHourLabel(h) { return `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}`; }
 function repOrdinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 // The next reports to go out: last month's if their send date is still ahead, otherwise this month's.
 function repNextMonth(cfg) {
@@ -444,7 +455,7 @@ function repShortDate(date) { const [, m, d] = date.split('-').map(Number); retu
 
 // =====================================================================
 // Sample data for previews: made-up, obviously fake names and text over a mock data set that has every kind of
-// campaign, so every section the AM turns on shows. Real reports (Sent Reports) use the client's own data.
+// campaign, so every section the AM turns on shows. Real reports (Report Log) use the client's own data.
 // =====================================================================
 const REP_LOREM = ['lorem', 'ipsum', 'dolor', 'sit', 'amet', 'consectetur', 'adipiscing', 'elit', 'sed', 'do', 'eiusmod', 'tempor', 'incididunt', 'ut', 'labore', 'et', 'dolore', 'magna', 'aliqua'];
 let repSampling = false;   // true while sample pages are being drawn (drawing is synchronous)
@@ -475,7 +486,7 @@ function repSampleWs() {
 // Each client's report set-up (in memory, like the rest of the demo)
 // =====================================================================
 // cfg: { owner (agency member: "Prepared by" and reply-to), sendDay (1–28), sendHour (0–23, Singapore time), subject, message, to: [{ id, name, email }],
-//        cc: [{ id, name, email }] (agency members or any address), reports: { sem | smm: { on, off: [section ids turned off], charts: [chart ids turned off],
+//        cc: [{ id, name, email }] (agency members or any address), reports: { pm | smm: { on, off: [section ids turned off], groupsOff: [platform groups turned off, keeping their sections' choices], charts: [chart ids turned off],
 //        hide: { table or summary cards id: [column / number keys turned off] } } }, createdAt }
 const repConfigs = {};
 const repHistories = {};
@@ -484,7 +495,7 @@ const REP_MESSAGE = 'Hi,\n\nAttached are your marketing results for {month}.\n\n
 function repNewReports(wsId, on = REP_TYPE_IDS) {
   return Object.fromEntries(REP_TYPE_IDS.map(t => {
     const ss = REP_TYPES[t].sections;
-    return [t, { on: on.includes(t) && repTypeOk(wsId, t), off: ss.filter(s => s.hidden).map(s => s.id), charts: ss.flatMap(s => s.blocks).filter(b => b.hidden).map(b => b.id), hide: {} }];
+    return [t, { on: on.includes(t) && repTypeOk(wsId, t), off: ss.filter(s => s.hidden).map(s => s.id), groupsOff: [], charts: ss.flatMap(s => s.blocks).filter(b => b.hidden).map(b => b.id), hide: {} }];
   }));
 }
 function repCcOf(m) { return { id: uid('rr'), name: m.name, email: m.email }; }
@@ -505,14 +516,14 @@ function repSeed(wsId) {
   const types = REP_TYPE_IDS.filter(t => cfg.reports[t].on);
   const hist = [];
   for (let m = '2026-07'; repSendDate(m, cfg) <= repToday(); m = repAddMonths(m, 1)) {
-    hist.unshift({ id: uid('rh'), month: m, sentAt: new Date(repSendDate(m, cfg).getTime() + 3 * 60000).toISOString(), to: cfg.to.map(r => r.email), status: 'sent', types });
+    hist.unshift({ id: uid('rh'), month: m, sentAt: new Date(repSendDate(m, cfg).getTime() + 3 * 60000).toISOString(), to: cfg.to.map(r => r.email), status: 'sent', types, ...repGenerated(cfg, types, repSendDate(m, cfg)) });
   }
-  // One of each past status, newest first: Failed (the SEM Report couldn't be generated), Ready to send (it failed and
+  // One of each past status, newest first: Failed (the Performance Marketing Report couldn't be generated), Ready to send (it failed and
   // has since been regenerated), Cancelled (the AM cancelled the send during review), then Sent.
-  const failure = { sentAt: null, failedTypes: ['sem'], shortReason: 'SEM Report couldn’t be generated: Google Ads data unavailable.',
-    reason: 'The SEM Report couldn’t be generated: Google Ads data could not be fetched (Google returned a temporary error). Tried again 3 times over 3 days. The email was held.' };
+  const failure = { sentAt: null, failedTypes: ['pm'], shortReason: 'Performance Marketing Report couldn’t be generated: Google Ads data unavailable.',
+    reason: 'The Performance Marketing Report couldn’t be generated: Google Ads data could not be fetched (Google returned a temporary error). Tried again 3 times over 3 days. The email was held.' };
   if (hist[0]) Object.assign(hist[0], failure, { status: 'failed' });
-  if (hist[1]) { Object.assign(hist[1], failure, { status: 'failed' }); repRetried[hist[1].id] = ['sem']; }
+  if (hist[1]) { Object.assign(hist[1], failure, { status: 'failed' }); repRetried[hist[1].id] = ['pm']; }
   if (hist[2]) Object.assign(hist[2], { status: 'cancelled', sentAt: null });
   repHistories[wsId] = hist;
   return cfg;
@@ -530,10 +541,53 @@ function repHistory(wsId) {
 // cancelled (the AM cancelled the send). Reports regenerated by the AM after a failure, by history entry id. A failed email can be sent once none is still failing.
 const repRetried = {};
 function repStillFailing(h) { return (h.failedTypes || []).filter(t => !(repRetried[h.id] || []).includes(t)); }
+// Each PDF keeps the monthly set-up it was generated from (base[type]), what is actually in it (setup[type]: the base
+// plus any one-off edits) and when it was made (genAt[type]). So a PDF stays as it was made after the monthly set-up
+// changes, and a one-off edit isn't mistaken for an out-of-date set-up. Regenerating makes it again from the current one.
+function repSnap(cfg, type) { const { off, groupsOff, charts, hide } = repRep(cfg, type); return JSON.parse(JSON.stringify({ on: true, off, groupsOff: groupsOff || [], charts: charts || [], hide })); }
+function repGenerated(cfg, types, at) {
+  const snap = () => Object.fromEntries(types.map(t => [t, repSnap(cfg, t)]));
+  return { base: snap(), setup: snap(), genAt: Object.fromEntries(types.map(t => [t, new Date(at).toISOString()])) };
+}
+// What a set-up puts in the PDF (sections, charts and columns shown), so a change that is undone doesn't count.
+function repSig(wsId, type, rep) { return JSON.stringify(repBlocks(wsId, { reports: { [type]: rep } }, type).map(b => [b.id, b.columns || b.metrics || 0])); }
+// Stale: the monthly set-up has changed since the PDF was generated. Edited: the PDF has one-off edits. A report still
+// failing has no PDF yet (Retry generates it).
+function repStale(wsId, h, type) { return !!h?.base?.[type] && !repStillFailing(h).includes(type) && repSig(wsId, type, h.base[type]) !== repSig(wsId, type, repRep(repConfig(wsId), type)); }
+function repEdited(wsId, h, type) { return !!h?.base?.[type] && repSig(wsId, type, h.setup[type]) !== repSig(wsId, type, h.base[type]); }
+// The upcoming report is generated on the 1st, when its review period starts, and kept like any other email until it
+// is sent. A report turned on during the review period is generated then.
+function repUpcoming(wsId) {
+  const cfg = repConfig(wsId), next = repNextMonth(cfg);
+  if (repStatus(wsId) !== 'active' || !repInReview(cfg)) return null;
+  if (cfg.pending?.month !== next) {
+    const [y, m] = next.split('-').map(Number);
+    cfg.pending = { id: `up-${next}`, month: next, status: 'upcoming', types: [], base: {}, setup: {}, genAt: {}, at: new Date(y, m, 1, 0, 0).toISOString() };
+  }
+  const p = cfg.pending;
+  p.types = repTypesOn(wsId, cfg);
+  p.types.filter(t => !p.setup[t]).forEach(t => { p.base[t] = repSnap(cfg, t); p.setup[t] = repSnap(cfg, t); p.genAt[t] = p.at; });
+  return p;
+}
+function repFindEntry(wsId, id) { const up = repUpcoming(wsId); return up?.id === id ? up : repHistory(wsId).find(h => h.id === id); }
+// The newest email of a month with that report in it.
+function repEntry(wsId, month, type) { const up = repUpcoming(wsId); return up?.month === month && up.types.includes(type) ? up : repHistory(wsId).find(h => h.month === month && h.types.includes(type)); }
+// Every email not sent yet: the upcoming one, then failed, ready to send and cancelled ones.
+function repUnsent(wsId) { return [repUpcoming(wsId), ...repHistory(wsId).filter(h => h.status !== 'sent')].filter(Boolean); }
+function repEntryState(h) { return h.status === 'upcoming' ? 'ready for review' : h.status === 'cancelled' ? 'cancelled' : repStillFailing(h).length ? 'failed' : 'ready to send'; }
+// From the current monthly set-up: replaces any one-off edits.
+function repRegenerate(id, type) {
+  const cfg = repConfig(state.ctx), h = repFindEntry(state.ctx, id);
+  h.base[type] = repSnap(cfg, type);
+  h.setup[type] = repSnap(cfg, type);
+  h.genAt[type] = repToday().toISOString();
+}
 // A report's settings, and what goes in it for this client.
 function repRep(cfg, type) { return cfg.reports[type]; }
 function repSectionOk(wsId, s) { return repHas(wsId, s.source); }
-function repSectionOn(wsId, cfg, type, s) { return repSectionOk(wsId, s) && !repRep(cfg, type).off.includes(s.id); }
+function repGroup(s) { return s.group || s.source; }
+function repGroupOff(cfg, type, g) { return (repRep(cfg, type).groupsOff || []).includes(g); }
+function repSectionOn(wsId, cfg, type, s) { return repSectionOk(wsId, s) && !repRep(cfg, type).off.includes(s.id) && !repGroupOff(cfg, type, repGroup(s)); }
 function repTypeOn(wsId, cfg, type) { return repRep(cfg, type).on && repTypeOk(wsId, type) && REP_TYPES[type].sections.some(s => repSectionOn(wsId, cfg, type, s)); }
 function repTypesOn(wsId, cfg) { return REP_TYPE_IDS.filter(t => repTypeOn(wsId, cfg, t)); }
 // The columns of a table, or the summary cards of a section, that are turned on. hide[block id] is set once the AM
@@ -546,7 +600,7 @@ function repShownCols(cfg, type, b) { const hide = repHidden(cfg, type, b); retu
 function repChartOn(cfg, type, b) { return b.chart === 'summary' ? repShownCols(cfg, type, b).length > 0 : !(repRep(cfg, type).charts || []).includes(b.id); }
 function repBlocks(wsId, cfg, type) {
   return REP_TYPES[type].sections.filter(s => repSectionOn(wsId, cfg, type, s)).flatMap(s => [
-    { kind: 'text', id: s.id, title: s.title, note: s.note || '' },
+    { kind: 'text', id: s.id, title: s.title, note: s.note || '', source: s.source },
     ...s.blocks.filter(b => b.kind === 'table' || repChartOn(cfg, type, b)).map(b => b.kind === 'table' ? { ...b, columns: repShownCols(cfg, type, b), sort: repSortKey(b.platform, repShownCols(cfg, type, b)) } : b.chart === 'summary' ? { ...b, metrics: repShownCols(cfg, type, b) } : b)
   ]);
 }
@@ -671,7 +725,7 @@ function repChartBody(wsId, b, month) {
   const empty = text => `<div class="rep-chart-empty">${esc(text)}</div>`;
   switch (b.chart) {
     case 'summary': {
-      const now = repTotals(wsId, p, month), keys = b.metrics.filter(k => repCol(p, k));
+      const now = repTotals(wsId, p, month, b.category), keys = b.metrics.filter(k => repCol(p, k));
       return `<div class="rep-kpis" style="grid-template-columns:repeat(${keys.length <= 4 ? keys.length : Math.ceil(keys.length / 2)}, minmax(0, 1fr))">${keys.map(k => `<div class="rep-kpi"><div class="rep-kpi-label">${esc(repColLabel(p, k))}</div><div class="rep-kpi-val">${esc(repFmt(p, k, now[k] || 0))}</div></div>`).join('')}</div>`;
     }
     case 'trend': {
@@ -784,7 +838,7 @@ function repRowsPerPage(b) {
 }
 // Reach-type numbers can't be added up across rows, so the Total row leaves them out.
 const REP_NOT_ADDITIVE = ['reach', 'freq', 'avgFreq', 'viewers', 'engRate'];
-function repTablePages(wsId, b, month, withHead) {
+function repTablePages(wsId, b, month, withHead, fewer = 0) {
   const p = b.platform, all = repRows(wsId, b, month), noun = repNoun(b), main = all.filter(r => !r.sub);
   const rows = b.limit ? all.slice(0, b.limit) : all;
   const verb = b.rows === 'post' ? 'published' : b.rows === 'term' ? 'had impressions' : 'ran';
@@ -804,7 +858,7 @@ function repTablePages(wsId, b, month, withHead) {
   if (total.reelPlays) total.avgWatch = total.totalWatch / total.reelPlays;   // averaged over every reel's views, not added up
   const per = Math.max(2, Math.floor(repRowsPerPage(b) / parts.length) - (parts.length - 1)), chunks = [];
   // A page never starts with a conversion action: it moves to the next page with its campaign.
-  for (let i = 0, n = withHead ? Math.max(3, per - (per > 10 ? 3 : 1)) : per; i < rows.length; n = per) {
+  for (let i = 0, n = withHead ? Math.max(2, per - (per > 10 ? 3 : 1) - fewer) : per; i < rows.length; n = per) {
     while (n > 1 && rows[i + n]?.sub) n--;
     chunks.push(rows.slice(i, i + n));
     i += n;
@@ -822,7 +876,7 @@ function repLiveBlocks(wsId, blocks, month) {
   const live = blocks.filter(b => b.kind !== 'table' || repRows(wsId, b, month).length);
   return live.filter((b, i) => b.kind !== 'text' || (live[i + 1] && live[i + 1].kind !== 'text'));
 }
-// r: { wsId (the client), type, month, cfg, sample }. A sample uses made-up names over the sample workspace's numbers.
+// r: { wsId (the client), type, month, cfg, sample, genAt (when a stored PDF was generated) }. A sample uses made-up names over the sample workspace's numbers.
 function repPages(r) {
   const ws = wsById(r.wsId), t = REP_TYPES[r.type], am = memberById(r.cfg?.owner || CURRENT_USER_ID);
   const data = r.sample ? repSampleWs() : r.wsId, month = r.month;
@@ -831,15 +885,16 @@ function repPages(r) {
     const pages = [];
     const plats = repTypeSources(r.type).filter(p => repHas(r.wsId, p));
     pages.push({ cover: true, html: `<div class="rep-cover">
-        <div class="rep-cover-brand">galaxis</div>
-        <div class="rep-cover-main">${r.sample ? '<div class="rep-sample-flag">Sample data: made-up names and numbers</div>' : ''}<div class="rep-cover-kicker">Monthly ${esc(t.name)}</div><div class="rep-cover-client">${esc(ws.name)}</div><div class="rep-cover-month">${esc(repMonthLabel(month))}</div>
+        <div class="rep-cover-brand">OOm</div>
+        <div class="rep-cover-main">${r.sample ? '<div class="rep-sample-flag">Sample data: made-up names and numbers</div>' : ''}<div class="rep-cover-kicker">Monthly ${esc(t.name)}</div><div class="rep-cover-client">${esc(ws.name)}</div><div class="rep-cover-month">${esc(repRangeLabel(month))}</div>
           <div class="rep-cover-plats">${plats.map(p => `<span class="rep-cover-plat">${platformLogo(p)}${REP_PLATFORM[p]}</span>`).join('')}</div></div>
-        <div class="rep-cover-foot">Prepared by ${esc(am ? am.name : AGENCY_ORG.name)}, ${esc(AGENCY_ORG.name)} · Generated ${esc(fmtDate(repSendDate(month, r.cfg)))}</div>
+        <div class="rep-cover-foot">Prepared by ${esc(am ? am.name : AGENCY_ORG.name)}, ${esc(AGENCY_ORG.name)} · Generated ${esc(fmtDate(r.genAt || repSendDate(month, r.cfg)))}</div>
       </div>` });
-    let slots = [], head = '', quad = false;
-    const flush = () => { if (slots.length || head) pages.push({ html: head + (quad ? `<div class="rep-quad">${slots.join('')}</div>` : slots.join('')) }); slots = []; head = ''; quad = false; };
+    // plat: the platform of the section a page belongs to, named in every page's banner (a section never shares a page).
+    let slots = [], head = '', quad = false, plat = '';
+    const flush = () => { if (slots.length || head) pages.push({ plat, html: head + (quad ? `<div class="rep-quad">${slots.join('')}</div>` : slots.join('')) }); slots = []; head = ''; quad = false; };
     repLiveBlocks(data, repBlocks(r.wsId, r.cfg, r.type), month).forEach(b => {
-      if (b.kind === 'text') { flush(); head = `<div class="rep-section"><h2 class="rep-section-title">${esc(b.title)}</h2>${b.note ? `<p class="rep-section-note">${esc(b.note)}</p>` : ''}</div>`; }
+      if (b.kind === 'text') { flush(); plat = b.source; head = `<div class="rep-section"><h2 class="rep-section-title">${platformLogo(b.source)}<span>${esc(b.title)}</span></h2>${b.note ? `<p class="rep-section-note">${esc(b.note)}</p>` : ''}</div>`; }
       else if (b.kind === 'chart') {
         if (slots.length && !!b.quad !== quad) flush();
         quad = !!b.quad;
@@ -847,17 +902,19 @@ function repPages(r) {
         slots.push(`<section class="rep-slot ${b.chart === 'summary' ? 'rep-slot-cards' : ''}">${b.chart === 'summary' ? '' : `<h2 class="rep-h2">${esc(b.title)}</h2><div class="rep-sub">${esc(repChartSub(b, month, data))}</div>`}<div class="rep-chart">${repChartBody(data, b, month)}</div></section>`);
         if (slots.length === (quad ? 4 : 2)) flush();
       } else {
-        if (slots.length) flush();
-        repTablePages(data, b, month, !!head).forEach((html, i) => pages.push({ html: (i ? '' : head) + html }));
+        // Summary cards alone before a table share its first page (Boosted Posts), with fewer rows on it.
+        const cards = slots.length === 1 && slots[0].includes('rep-slot-cards');
+        if (cards) { head += slots[0]; slots = []; quad = false; } else if (slots.length) flush();
+        repTablePages(data, b, month, !!head, cards ? 2 : 0).forEach((html, i) => pages.push({ plat, html: (i ? '' : head) + html }));
         head = '';
       }
     });
     flush();
     const n = pages.length;
     return pages.map((pg, i) => pg.cover ? `<div class="rep-page rep-page-cover">${pg.html}</div>` : `<div class="rep-page">
-        <div class="rep-page-head"><span>${esc(ws.name)} · Monthly ${esc(t.name)}</span>${r.sample ? '<span class="rep-sample-tag">Sample data</span>' : ''}<span>${esc(repMonthLabel(month))}</span></div>
+        <div class="rep-page-head"><span class="rep-page-brand">OOm</span>${pg.plat ? `<span class="rep-page-plat">${platformLogo(pg.plat)}${esc(REP_PLATFORM[pg.plat])}</span>` : ''}<span class="rep-page-title">${esc(ws.name)} · Monthly ${esc(t.name)}</span>${r.sample ? '<span class="rep-sample-tag">Sample data</span>' : ''}<span class="rep-page-range">${esc(repRangeLabel(month))}</span></div>
         <div class="rep-page-body">${pg.html}</div>
-        <div class="rep-page-foot"><span>galaxis</span><span>Page ${i + 1} of ${n}</span></div>
+        <div class="rep-page-foot"><span>${esc(AGENCY_ORG.name)}</span><span>Page ${i + 1} of ${n}</span></div>
       </div>`);
   } finally { repSampling = false; }
 }
@@ -924,16 +981,16 @@ function repRenderAgency() {
       ${card('active', repStatusDot('active'), count('active'))}${card('inactive', repStatusDot('inactive'), count('inactive'))}
       ${card('failed', '<span class="dot-label t-error"><span class="dot dot-red-strong"></span>Last report failed</span>', ws.filter(w => repFailed(w.id)).length)}
     </div>
-    <section class="card"><div class="card-header"><div><h2 class="h-card">Client Reports</h2><div class="card-sub">Each client can receive an SEM Report (Google Ads) and an SMM Report (Facebook, Instagram and Meta Ads) every month. Select a client to choose its sections, schedule and recipients.</div></div></div>
+    <section class="card"><div class="card-header"><div><h2 class="h-card">Client Reports</h2><div class="card-sub">Each client can receive a Performance Marketing Report (Google Ads and Meta Ads) and a Social Media Marketing Report (Facebook, Instagram and boosted posts) every month. Select a client to choose its sections, schedule and recipients.</div></div></div>
       <div class="table-toolbar"><div class="search"><input class="input" placeholder="Search client workspaces" value="${esc(state.ui.repSearch)}" oninput="repAgencySearch(this.value)" aria-label="Search client workspaces"><i data-lucide="search"></i></div>
         ${state.ui.repFilter ? `<span class="rep-filter-chip">Showing: ${esc(REP_FILTERS[state.ui.repFilter].label)}<button type="button" class="chip-remove" aria-label="Clear filter" title="Clear filter" onclick="repSetFilter('${state.ui.repFilter}')"><i data-lucide="x"></i></button></span>` : ''}</div>
       <div id="rep-agency-body">${repAgencyBody()}</div></section>`;
 }
 
 // =====================================================================
-// Client workspace: SEM Report · SMM Report · Schedule & Recipients · Sent Reports
+// Client workspace: Performance Marketing · Social Media Marketing · Schedule & Recipients · Report Log
 // =====================================================================
-const REP_TABS = [...REP_TYPE_IDS.map(t => ({ id: t, label: REP_TYPES[t].name, icon: REP_TYPES[t].icon })), { id: 'delivery', label: 'Schedule & Recipients', icon: 'calendar-cog' }, { id: 'history', label: 'Sent Reports', icon: 'history' }];
+const REP_TABS = [...REP_TYPE_IDS.map(t => ({ id: t, label: REP_TYPES[t].name.replace(/ Report$/, ''), icon: REP_TYPES[t].icon })), { id: 'delivery', label: 'Schedule & Recipients', icon: 'calendar-cog' }, { id: 'history', label: 'Report Log', icon: 'history' }];
 function repTab() {
   if (REP_TABS.some(t => t.id === state.params.tab)) return state.params.tab;
   const cfg = repConfig(state.ctx);
@@ -954,10 +1011,10 @@ function repSummaryCard(ws, cfg) {
   const status = repStatus(ws.id), next = repNextMonth(cfg), last = repHistory(ws.id)[0], types = repTypesOn(ws.id, cfg);
   const names = repJoin(types.map(t => REP_TYPES[t].short));
   const these = `The ${repMonthLabel(next)} ${names} ${types.length > 1 ? 'reports' : 'report'}`;
-  const line = !types.length ? 'No report is turned on. Turn on the SEM or SMM Report to start sending.'
+  const line = !types.length ? 'No report is turned on. Turn on the Performance Marketing or Social Media Marketing Report to start sending.'
     : status === 'inactive' ? 'Add at least one recipient to start sending.'
     : repCancelled(cfg) ? `${these} won’t be sent: the send on ${fmtDateTime(repSendDate(next, cfg))} was cancelled.`
-    : `${these} ${repInReview(cfg) ? `${types.length > 1 ? 'are' : 'is'} ready to review in Sent Reports, and will be sent` : 'will be sent'} on ${fmtDateTime(repSendDate(next, cfg))} to ${cfg.to.length} ${cfg.to.length === 1 ? 'recipient' : 'recipients'}.`;
+    : `${these} ${repInReview(cfg) ? `${types.length > 1 ? 'are' : 'is'} ready to review in the Report Log, and will be sent` : 'will be sent'} on ${fmtDateTime(repSendDate(next, cfg))} to ${cfg.to.length} ${cfg.to.length === 1 ? 'recipient' : 'recipients'}.`;
 
   return `${repFailedBanner(ws, last)}<section class="card rep-summary">
     <div class="grow"><div class="row wrap" style="gap:12px"><h2 class="h-card">Monthly Reports</h2>${repStatusDot(status)}</div><div class="rep-summary-line">${esc(line)}</div></div>
@@ -965,11 +1022,11 @@ function repSummaryCard(ws, cfg) {
 }
 
 // The last email failed: says what to do next, with the action in the banner itself. Retry each report that couldn't
-// be generated; once none is failing, send the email. The link to Sent Reports is left out on that tab.
+// be generated; once none is failing, send the email. The link to Report Log is left out on that tab.
 function repFailedBanner(ws, last) {
   if (!repFailed(ws.id)) return '';
   const failing = repStillFailing(last), month = repMonthLabel(last.month);
-  const link = repTab() === 'history' ? '' : `<button type="button" class="banner-action" onclick="repGo('history')">View in Sent Reports</button>`;
+  const link = repTab() === 'history' ? '' : `<button type="button" class="banner-action" onclick="repGo('history')">View in Report Log</button>`;
   if (!failing.length) return `<div class="banner rep-banner rep-banner-ready"><i data-lucide="send"></i><div class="grow"><div class="banner-title">The ${esc(month)} reports are ready to send</div><div class="banner-text">Every report has been regenerated. Send the email to deliver them.</div></div>
     <div class="rep-banner-actions">${link}<button type="button" class="btn btn-primary btn-sm" onclick="repSendEmail('${last.id}')"><i data-lucide="send"></i>Send email</button></div></div>`;
   const names = repJoin(failing.map(t => REP_TYPES[t].name));
@@ -977,25 +1034,67 @@ function repFailedBanner(ws, last) {
     <div class="rep-banner-actions">${link}${failing.map(t => `<button type="button" class="btn btn-sm rep-btn-on-error" onclick="repRetry('${last.id}', '${t}')"><i data-lucide="refresh-cw"></i>Retry ${esc(REP_TYPES[t].short)}</button>`).join('')}</div></div>`;
 }
 
-// ---------- SEM / SMM Report: sections and columns (changes save as you make them) ----------
+// ---------- Performance Marketing / Social Media Marketing Report: sections and columns (changes save as you make them) ----------
 function repReportHTML(ws, cfg, type) {
   const t = REP_TYPES[type], rep = repRep(cfg, type), ok = repTypeOk(ws.id, type);
   const nOn = t.sections.filter(s => repSectionOn(ws.id, cfg, type, s)).length;
   const head = `<div class="card-header"><div><h2 class="h-card">${esc(t.name)}</h2><div class="card-sub">${esc(t.desc)} Sections and columns can be turned off; their order is fixed. Changes save automatically.</div></div>
     <button type="button" class="btn btn-primary" ${ok && nOn ? '' : 'disabled'} onclick="repOpenSample('${type}')"><i data-lucide="eye"></i>Preview with sample data</button></div>`;
-  return `<section class="card">${head}
+  return `${repRegenBannerHTML(ws, type)}<section class="card">${head}
     <label class="row rep-switch rep-type-switch"><span class="toggle"><input type="checkbox" ${rep.on ? 'checked' : ''} onchange="repSetType('${type}', this.checked)"><span></span></span><span><b>Send the ${esc(t.name)} every month</b><span class="field-hint rep-block-line">${!ok ? `Off. Link ${esc(t.needs)} to this workspace first.` : rep.on ? `Attached to the monthly email with ${nOn} of ${t.sections.length} sections.` : 'Turned off: it isn’t made or sent. The sections below are kept for when you turn it on.'}</span></span></label>
     ${rep.on && !nOn ? '<div class="banner banner-warning rep-banner"><i data-lucide="triangle-alert"></i><div><div class="banner-title">Every section is off</div><div class="banner-text">Turn on at least one section, or this report won’t be sent.</div></div></div>' : ''}
     ${rep.on ? '' : `<div class="rep-off-note"><i data-lucide="circle-pause"></i><span>${esc(`The ${t.name} is off, so none of these sections are sent. Your choices are kept for when you turn it on.`)}</span></div>`}
     <div class="rep-blocks-head"><span class="rep-blocks-label">Sections</span>${repExpandAllHTML(ws, cfg, type)}</div>
     <ol class="rep-blocks ${rep.on ? '' : 'is-off'}">
       <li class="rep-block rep-block-fixed"><span class="rep-block-icon"><i data-lucide="lock"></i></span><div class="grow"><div class="rep-block-title">Cover page</div><div class="rep-block-meta">Always included: the client’s name, the month, the linked accounts and “Prepared by” the account manager.</div></div></li>
-      ${t.sections.map(s => repSectionHTML(ws, cfg, type, s)).join('')}
+      ${repSectionsHTML(ws, cfg, type)}
     </ol></section>`;
 }
+// Once a report's monthly set-up changes: the PDFs not sent yet that were generated before the change, with Regenerate
+// (replaces any one-off edits) or Keep as generated (hides the banner until the set-up changes again).
+state.ui.repKeep = {};
+function repStaleUnsent(wsId, type) { return repUnsent(wsId).filter(h => h.types.includes(type) && repStale(wsId, h, type)); }
+function repRegenBannerHTML(ws, type) {
+  const list = repStaleUnsent(ws.id, type), t = REP_TYPES[type];
+  if (!list.length || state.ui.repKeep[`${ws.id}:${type}`] === repSig(ws.id, type, repRep(repConfig(ws.id), type))) return '';
+  const which = repJoin(list.map(h => `${repMonthLabel(h.month)} (${repEntryState(h)})`)), edited = list.filter(h => repEdited(ws.id, h, type));
+  const text = `The ${which} ${list.length > 1 ? `${t.name}s were` : `${t.name} was`} generated before your changes. Regenerate ${list.length > 1 ? 'them' : 'it'} to use the new set-up.${edited.length ? ` The ${repJoin(edited.map(h => repMonthLabel(h.month)))} report has edits made for that report only, which regenerating replaces.` : ''}`;
+  return `<div class="banner rep-banner rep-banner-ready"><i data-lucide="refresh-cw"></i><div class="grow"><div class="banner-title">${list.length > 1 ? 'Reports' : 'A report'} not sent yet ${list.length > 1 ? 'use' : 'uses'} the earlier set-up</div><div class="banner-text">${esc(text)}</div></div>
+    <div class="rep-banner-actions"><button type="button" class="banner-action" onclick="repKeepGenerated('${type}')">Keep as generated</button><button type="button" class="btn btn-primary btn-sm" onclick="repRegenAll('${type}')"><i data-lucide="refresh-cw"></i>${list.length > 1 ? `Regenerate ${list.length} reports` : 'Regenerate'}</button></div></div>`;
+}
+function repRegenAll(type) {
+  const list = repStaleUnsent(state.ctx, type);
+  list.forEach(h => repRegenerate(h.id, type));
+  rerender();
+  showToast(`${list.length > 1 ? `${list.length} ${REP_TYPES[type].name}s` : `${repMonthLabel(list[0].month)} ${REP_TYPES[type].name}`} regenerated with the new set-up`, 'refresh-cw');
+}
+function repKeepGenerated(type) { state.ui.repKeep[`${state.ctx}:${type}`] = repSig(state.ctx, type, repRep(repConfig(state.ctx), type)); rerender(); }
 // "Search campaigns", "Display campaigns", "keywords": what an empty table would have listed.
 function repEmptyNoun(b) { const cat = repCategory(b.platform, b.category), n = repNoun(b)[1]; return cat?.campTypes && ['campaign', 'adgroup', 'ad'].includes(b.rows) ? `${cat.label} ${n}` : n; }
 function repBlockLabel(b) { return b.kind === 'table' ? `Table: ${b.title}` : b.title; }
+// Consecutive sections from one platform form a group with its own switch; a group of one section is shown on its own.
+// Turning a group off hides its sections and keeps each one's choices for when it is turned back on.
+function repGroups(type) {
+  const out = [];
+  REP_TYPES[type].sections.forEach(s => { const last = out[out.length - 1]; if (last?.id === repGroup(s)) last.sections.push(s); else out.push({ id: repGroup(s), sections: [s] }); });
+  return out;
+}
+function repSectionsHTML(ws, cfg, type) {
+  return repGroups(type).map(g => g.sections.length > 1 ? repGroupHTML(ws, cfg, type, g) : repSectionHTML(ws, cfg, type, g.sections[0])).join('');
+}
+function repGroupHTML(ws, cfg, type, g) {
+  const ok = repHas(ws.id, g.id), on = ok && !repGroupOff(cfg, type, g.id), id = `rep-g-${type}-${g.id}`, name = REP_GROUP[g.id], n = g.sections.length;
+  const nOn = g.sections.filter(s => repSectionOn(ws.id, cfg, type, s)).length;
+  const meta = !ok ? `<span class="rep-off">${esc(REP_PLATFORM[g.id])} isn’t linked to this workspace, so its ${n} sections can’t be turned on. Link it in Integrations first.</span>`
+    : on ? esc(`${nOn} of ${n} sections on.`) : esc(`Off: none of its ${n} sections are sent. The choices for each are kept for when you turn it on.`);
+  return `<li class="rep-group ${on ? '' : 'is-group-off'}">
+    <div class="rep-group-head">
+      <label class="toggle rep-section-toggle"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${ok ? '' : 'disabled'} onchange="repSetGroup('${type}', '${g.id}', this.checked)" aria-label="Include the ${esc(name)} sections"><span></span></label>
+      <div class="grow"><label class="rep-group-title" for="${id}">${platformLogo(g.id)}<span>${esc(name)}</span></label><div class="rep-block-meta">${meta}</div></div>
+    </div>
+    ${on ? `<ol class="rep-blocks rep-group-list">${g.sections.map(s => repSectionHTML(ws, cfg, type, s)).join('')}</ol>` : ''}
+  </li>`;
+}
 function repSectionHTML(ws, cfg, type, s) {
   const ok = repSectionOk(ws.id, s), on = repSectionOn(ws.id, cfg, type, s), id = `rep-s-${type}-${s.id}`;
   const tables = s.blocks.filter(b => b.kind === 'table');
@@ -1014,9 +1113,11 @@ function repSectionHTML(ws, cfg, type, s) {
     </div></li>`;
 }
 // Sections start open; collapsed, each shows one line, e.g. "Summary cards: 8 of 10 · Charts: 1 of 1".
+// In the one-off edit dialog sections start closed.
 state.ui.repOpen = {};
-function repIsOpen(type, sid) { return state.ui.repOpen[`${type}:${sid}`] !== false; }
-function repToggleOpen(type, sid) { state.ui.repOpen[`${type}:${sid}`] = !repIsOpen(type, sid); rerender(); }
+function repOpenMap() { return repOnce() ? state.ui.repOnce.open : state.ui.repOpen; }
+function repIsOpen(type, sid) { const v = repOpenMap()[`${type}:${sid}`]; return repOnce() ? v === true : v !== false; }
+function repToggleOpen(type, sid) { repOpenMap()[`${type}:${sid}`] = !repIsOpen(type, sid); repAfterEdit(); }
 function repOpenSections(ws, cfg, type) { return REP_TYPES[type].sections.filter(s => repSectionOn(ws.id, cfg, type, s)); }
 function repExpandAllHTML(ws, cfg, type) {
   const secs = repOpenSections(ws, cfg, type);
@@ -1025,9 +1126,8 @@ function repExpandAllHTML(ws, cfg, type) {
   return `<button type="button" class="rep-expand-all" onclick="repSetAllOpen('${type}', ${!all})"><i data-lucide="${all ? 'chevrons-down-up' : 'chevrons-up-down'}"></i>${all ? 'Collapse all' : 'Expand all'}</button>`;
 }
 function repSetAllOpen(type, open) {
-  const ws = currentWs(), cfg = repConfig(ws.id);
-  repOpenSections(ws, cfg, type).forEach(s => { state.ui.repOpen[`${type}:${s.id}`] = open; });
-  rerender();
+  repOpenSections(currentWs(), repEditCfg(type), type).forEach(s => { repOpenMap()[`${type}:${s.id}`] = open; });
+  repAfterEdit();
 }
 function repSectionSummary(cfg, type, s) {
   const parts = [], summary = s.blocks.find(b => b.chart === 'summary');
@@ -1060,9 +1160,9 @@ function repChartsHTML(cfg, type, s) {
   }).join('')}</div></div>`;
 }
 function repSetChart(type, id, on) {
-  const rep = repRep(repConfig(state.ctx), type), cur = rep.charts || [];
+  const rep = repRep(repEditCfg(type), type), cur = rep.charts || [];
   rep.charts = on ? cur.filter(x => x !== id) : [...new Set([...cur, id])];
-  rerender();
+  repAfterEdit();
 }
 // The first column of a table, always shown: what each row is.
 function repNameCol(b) {
@@ -1094,16 +1194,69 @@ function repSetType(type, on) {
   showToast(`${REP_TYPES[type].name} turned ${on ? 'on' : 'off'}`);
 }
 function repSetSection(type, sid, on) {
-  const rep = repRep(repConfig(state.ctx), type);
+  const rep = repRep(repEditCfg(type), type);
   rep.off = on ? rep.off.filter(x => x !== sid) : [...new Set([...rep.off, sid])];
-  if (on) state.ui.repOpen[`${type}:${sid}`] = true;
-  rerender();
+  if (on) repOpenMap()[`${type}:${sid}`] = true;
+  repAfterEdit();
+}
+function repSetGroup(type, g, on) {
+  const rep = repRep(repEditCfg(type), type), cur = rep.groupsOff || [];
+  rep.groupsOff = on ? cur.filter(x => x !== g) : [...new Set([...cur, g])];
+  repAfterEdit();
 }
 function repSetCol(type, tid, key, on) {
-  const cfg = repConfig(state.ctx), hide = repRep(cfg, type).hide;
+  const cfg = repEditCfg(type), hide = repRep(cfg, type).hide;
   const cur = repHidden(cfg, type, REP_TYPES[type].sections.flatMap(x => x.blocks).find(b => b.id === tid));
   hide[tid] = on ? cur.filter(k => k !== key) : [...new Set([...cur, key])];
+  repAfterEdit();
+}
+// The section, chart and column controls edit the client's monthly set-up, or, while the one-off edit dialog is open,
+// that dialog's copy of one PDF's set-up.
+function repOnce() { return state.ui.repOnce && document.getElementById('rep-once-body') ? state.ui.repOnce : null; }
+function repEditCfg(type) { const o = repOnce(); return o ? { reports: { [type]: o.rep } } : repConfig(state.ctx); }
+function repAfterEdit() { if (repOnce()) repRenderOnce(); else rerender(); }
+
+// ---------- Edit this report: one-off changes to one PDF not sent yet, from its preview ----------
+function repEditOnce() {
+  const r = repViewArgs(), h = r.entry;
+  state.ui.repOnce = { hid: h.id, type: r.type, rep: JSON.parse(JSON.stringify(h.setup[r.type])), also: false, err: '', open: {} };
+  openModal({ title: `Edit the ${repMonthLabel(h.month)} ${REP_TYPES[r.type].name}`, desc: 'Changes apply to this PDF only, and it is regenerated with them.', size: 'lg',
+    body: '<div id="rep-once-body"></div>',
+    actions: [{ label: 'Cancel', kind: 'outline' }, { label: 'Apply and regenerate', icon: 'refresh-cw', onClick: repApplyOnce }] });
+  repRenderOnce();
+}
+function repRenderOnce() {
+  const o = state.ui.repOnce, ws = currentWs(), h = repFindEntry(ws.id, o.hid), cfg = repEditCfg(o.type), t = REP_TYPES[o.type];
+  const differs = repSig(ws.id, o.type, o.rep) !== repSig(ws.id, o.type, h.base[o.type]);
+  renderRegion('rep-once-body', `
+    <label class="rep-once-also"><input type="checkbox" ${o.also ? 'checked' : ''} onchange="state.ui.repOnce.also = this.checked"><span><b>Also apply to future reports</b><span class="field-hint">Updates the monthly ${esc(t.name)} set-up. Other reports not sent yet keep theirs until you regenerate them.</span></span></label>
+    ${differs ? `<div class="rep-once-edited"><i data-lucide="info"></i><span class="grow">Differs from the monthly ${esc(t.name)} set-up.</span><button type="button" class="rep-link-btn" onclick="repOnceReset()">Reset to monthly set-up</button></div>` : ''}
+    ${o.err ? `<div class="field-error rep-once-err" role="alert">${esc(o.err)}</div>` : ''}
+    <div class="rep-blocks-head"><span class="rep-blocks-label">Sections</span>${repExpandAllHTML(ws, cfg, o.type)}</div>
+    <ol class="rep-blocks rep-once-blocks">${repSectionsHTML(ws, cfg, o.type)}</ol>`);
+}
+function repOnceReset() {
+  const o = state.ui.repOnce, h = repFindEntry(state.ctx, o.hid);
+  o.rep = JSON.parse(JSON.stringify(h.base[o.type]));
+  repRenderOnce();
+}
+function repApplyOnce() {
+  const o = state.ui.repOnce, cfg = repConfig(state.ctx), h = repFindEntry(state.ctx, o.hid), t = REP_TYPES[o.type];
+  if (!REP_TYPES[o.type].sections.some(s => repSectionOn(state.ctx, { reports: { [o.type]: o.rep } }, o.type, s))) {
+    o.err = 'Turn on at least one section.';
+    repRenderOnce();
+    return false;
+  }
+  if (o.also) {
+    const { off, groupsOff, charts, hide } = JSON.parse(JSON.stringify(o.rep));
+    Object.assign(repRep(cfg, o.type), { off, groupsOff: groupsOff || [], charts, hide });
+    h.base[o.type] = repSnap(cfg, o.type);
+  }
+  h.setup[o.type] = JSON.parse(JSON.stringify(o.rep));
+  h.genAt[o.type] = repToday().toISOString();
+  state.ui.repOnce = null;
   rerender();
+  showToast(`${repMonthLabel(h.month)} ${t.name} regenerated${o.also ? ', and the monthly set-up updated' : ' with your edits'}`, 'refresh-cw');
 }
 
 // ---------- Schedule & Recipients (changes save as you make them) ----------
@@ -1122,14 +1275,14 @@ function repDeliveryHTML(ws, cfg) {
   const err = state.ui.repErr;
   const isDefault = cfg.sendDay === REP_SEND_DAY && cfg.sendHour === REP_SEND_HOUR;
   const days = Array.from({ length: 28 }, (_, i) => i + 1), hours = Array.from({ length: 24 }, (_, i) => i);
-  return `<section class="card"><div class="card-header"><div><h2 class="h-card">Schedule</h2><div class="card-sub">Each report turned on goes out every month, with the SEM and SMM Reports together in one email. Each report covers the previous calendar month (1st to last day).</div></div>
+  return `<section class="card"><div class="card-header"><div><h2 class="h-card">Schedule</h2><div class="card-sub">Each report turned on goes out every month, with both reports together in one email. Each report covers the previous calendar month (1st to last day).</div></div>
       ${isDefault ? '<span class="rep-default-tag">Default</span>' : `<button type="button" class="btn btn-secondary btn-sm" onclick="repResetSchedule()"><i data-lucide="rotate-ccw"></i>Reset to default</button>`}</div>
       <div class="stack-sm">
         <div class="rep-schedule-fields">
           <div class="field"><label class="field-label" for="rep-send-day">Send on</label><select class="select" id="rep-send-day" onchange="repSet('sendDay', Number(this.value))">${days.map(d => `<option value="${d}" ${d === cfg.sendDay ? 'selected' : ''}>The ${repOrdinal(d)} of each month</option>`).join('')}</select></div>
           <div class="field"><label class="field-label" for="rep-send-hour">At (Singapore time)</label><select class="select" id="rep-send-hour" onchange="repSet('sendHour', Number(this.value))">${hours.map(h => `<option value="${h}" ${h === cfg.sendHour ? 'selected' : ''}>${repHourLabel(h)}</option>`).join('')}</select></div>
         </div>
-        <div class="rep-schedule-note"><i data-lucide="info"></i><span>${cfg.sendDay < REP_SEND_DAY ? 'Sending this early may miss late conversions: Google and Meta can take a few days to count them. ' : ''}The default is the ${repOrdinal(REP_SEND_DAY)} at ${repHourLabel(REP_SEND_HOUR)}, by when most late conversions have come in. Until the send, you can review the reports in Sent Reports. The PDFs are generated just before they are sent, and the numbers in them are kept as they were then.</span></div>
+        <div class="rep-schedule-note"><i data-lucide="info"></i><span>${cfg.sendDay < REP_SEND_DAY ? 'Sending this early may miss late conversions: Google and Meta can take a few days to count them. ' : ''}The default is the ${repOrdinal(REP_SEND_DAY)} at ${repHourLabel(REP_SEND_HOUR)}, by when most late conversions have come in. From the 1st until the send, you can review, edit or regenerate the reports in the Report Log. Just before they are sent the numbers are brought up to date, keeping the sections and columns you reviewed; after that they are kept as they were.</span></div>
         <div class="rep-next ${types.length ? '' : 'is-off'}"><i data-lucide="calendar-clock"></i><span>${esc(types.length ? `Next: the ${repMonthLabel(next)} reports, on ${fmtDateTime(repSendDate(next, cfg))}.` : 'No report is turned on.')}</span></div>
       </div></section>
     <section class="card"><div class="card-header"><div><h2 class="h-card">Recipients</h2><div class="card-sub">The client contacts who receive the PDFs, and the agency members copied in. Up to 20 recipients.</div></div></div>
@@ -1263,7 +1416,7 @@ function repRemoveTo(id) {
   rerender();
 }
 
-// ---------- Sent Reports ----------
+// ---------- Report Log ----------
 function repHistoryHTML(ws, cfg) {
   const list = repHistory(ws.id), next = repNextMonth(cfg), status = repStatus(ws.id);
   // A failed email whose reports have all been regenerated is Ready to send.
@@ -1271,40 +1424,42 @@ function repHistoryHTML(ws, cfg) {
   const pill = h => ready(h) ? `${repPill('scheduled', 'Ready to send')}<div class="cell-sub">Every report is generated. Send the email when ready.</div>`
     : h.status === 'failed' ? repPill('failed', 'Failed')
     : h.status === 'cancelled' ? `${repPill('off', 'Cancelled')}<div class="cell-sub">The send was cancelled during review</div>` : repPill('sent', 'Sent');
-  return `<section class="card"><div class="card-header"><div><h2 class="h-card">Sent Reports</h2><div class="card-sub">Every monthly email, with the PDFs exactly as they were sent. A failed email is tried again daily for 3 days before it shows here as Failed.</div></div></div>
+  return `<section class="card"><div class="card-header"><div><h2 class="h-card">Report Log</h2><div class="card-sub">Every monthly email: the next one, any held or cancelled, and those sent, with their PDFs. A failed email is tried again daily for 3 days before it shows here as Failed.</div></div></div>
     <div class="table-wrap"><table class="table rep-history">
       <thead><tr><th>Report Month</th><th>Status</th><th>Sent</th><th><span class="rep-sr-only">Actions</span></th></tr></thead>
       <tbody>
         ${repUpcomingRow(ws, cfg, next, status)}
-        ${list.map(h => `<tr><td>${esc(repMonthLabel(h.month))}</td><td>${pill(h)}${h.reason && !ready(h) ? `<div class="cell-sub rep-wrap-text rep-reason">${esc(h.shortReason || h.reason)}</div>` : ''}</td><td>${h.sentAt ? esc(fmtDateTime(h.sentAt)) : '<span class="t-muted">Not sent</span>'}${repToLine(h.to)}</td>
+        ${list.map(h => `<tr><td>${esc(repMonthLabel(h.month))}</td><td>${pill(h)}${h.reason && !ready(h) ? `<div class="cell-sub rep-wrap-text rep-reason">${esc(h.shortReason || h.reason)}</div>` : ''}${h.status !== 'sent' ? repEditedLine(ws.id, h) : ''}</td><td>${h.sentAt ? esc(fmtDateTime(h.sentAt)) : '<span class="t-muted">Not sent</span>'}${repToLine(h.to)}</td>
           <td>${repHistoryActions(h)}</td></tr>`).join('')}
         ${list.length ? '' : '<tr><td colspan="4" class="table-empty">No reports have been sent yet.</td></tr>'}
       </tbody></table></div></section>`;
 }
 // "To 2 recipients" under the send time (the emails on hover), so the actions have room.
+// Under the status of an email not sent yet, the reports with one-off edits.
+function repEditedLine(wsId, h) { const list = h ? h.types.filter(t => repEdited(wsId, h, t)) : []; return list.length ? `<div class="cell-sub rep-edited-line">${esc(`${repJoin(list.map(t => REP_TYPES[t].name))} edited for this month only`)}</div>` : ''; }
 function repToLine(to) { return `<div class="cell-sub" title="${esc(to.join(', '))}">To ${to.length} ${to.length === 1 ? 'recipient' : 'recipients'}</div>`; }
 // Which reports a month had shows in its View / Retry / Preview buttons, so there is no separate Reports column.
-// Sent Reports actions in three fixed columns, so they line up on every row: SEM, SMM, then the send action.
+// Report Log actions in three fixed columns, so they line up on every row: PM, SMM, then the send action.
 function repActionCells(cells) { return `<div class="rep-actions">${cells.map(c => `<div>${c || ''}</div>`).join('')}</div>`; }
-// The next report's row in Sent Reports: Month in progress (nothing to review yet), Scheduled (review period, with
+// The next report's row in Report Log: Month in progress (nothing to review yet), Scheduled (review period, with
 // Preview and Cancel send), Cancelled, or Inactive.
 function repUpcomingRow(ws, cfg, next, status) {
   const types = repTypesOn(ws.id, cfg), review = status === 'active' && repInReview(cfg), cancelled = review && repCancelled(cfg);
-  const from = fmtDate(new Date(repAddMonths(next, 1) + '-01T00:00:00'));
+  const [fy, fm] = repAddMonths(next, 1).split('-').map(Number), from = `1\u00a0${MONTHS[fm - 1]}\u00a0${fy}`;
   const pill = status === 'inactive' ? repPill('off', 'Not scheduled')
     : cancelled ? repPill('failed', 'Cancelled')
     : review ? repPill('review', 'Ready for review')
     : repPill('off', 'Month in progress');
   // Preview is the call-out while the report is waiting to be sent; before the month ends there is nothing to preview.
   const preview = kind => REP_TYPE_IDS.map(t => types.includes(t) ? `<button type="button" class="btn ${kind} btn-sm" onclick="repOpenSent('${t}', '${next}')"><i data-lucide="eye"></i>Preview ${esc(REP_TYPES[t].short)}</button>` : '');
-  const actions = status === 'inactive' ? '' : !review ? `<div class="rep-actions"><span class="t-muted rep-not-ready">${esc(`Preview from ${from}`)}</span></div>`
+  const actions = status === 'inactive' ? '' : !review ? `<div class="rep-actions"><span class="t-muted rep-not-ready">${esc(`Preview will be available from ${from}`)}</span></div>`
     : cancelled ? repActionCells([...preview('btn-outline'), `<button type="button" class="btn btn-outline btn-sm" onclick="repResume()"><i data-lucide="undo-2"></i>Resume send</button>`])
     : repActionCells([...preview('btn-primary'), `<button type="button" class="btn btn-outline btn-sm" onclick="repCancelSend()"><i data-lucide="ban"></i>Cancel send</button>`]);
-  return `<tr class="rep-upcoming"><td>${esc(repMonthLabel(next))}</td><td>${pill}</td><td>${status === 'inactive' || cancelled ? '<span class="t-muted">Not scheduled</span>' : esc(fmtDateTime(repSendDate(next, cfg)))}${repToLine(cfg.to.map(r => r.email))}</td><td>${actions}</td></tr>`;
+  return `<tr class="rep-upcoming"><td>${esc(repMonthLabel(next))}</td><td>${pill}${review ? repEditedLine(ws.id, repUpcoming(ws.id)) : ''}</td><td>${status === 'inactive' || cancelled ? '<span class="t-muted">Not scheduled</span>' : esc(fmtDateTime(repSendDate(next, cfg)))}${repToLine(cfg.to.map(r => r.email))}</td><td>${actions}</td></tr>`;
 }
 function repCancelSend() {
   const cfg = repConfig(state.ctx), next = repNextMonth(cfg), types = repTypesOn(state.ctx, cfg);
-  confirmDialog({ title: `Cancel the ${repMonthLabel(next)} send?`, text: `The ${repJoin(types.map(t => REP_TYPES[t].name))} for ${repMonthLabel(next)} won’t be sent on ${fmtDateTime(repSendDate(next, cfg))}. You can resume the send before then, or send them later from Sent Reports.`, confirmLabel: 'Cancel send', danger: true, icon: 'ban',
+  confirmDialog({ title: `Cancel the ${repMonthLabel(next)} send?`, text: `The ${repJoin(types.map(t => REP_TYPES[t].name))} for ${repMonthLabel(next)} won’t be sent on ${fmtDateTime(repSendDate(next, cfg))}. You can resume the send before then, or send them later from Report Log.`, confirmLabel: 'Cancel send', danger: true, icon: 'ban',
     onConfirm: () => { cfg.skip = next; rerender(); showToast(`${repMonthLabel(next)} send cancelled`, 'ban'); } });
 }
 function repResume() {
@@ -1329,14 +1484,16 @@ function repHistoryActions(h) {
 function repRetry(id, type) {
   const h = repHistory(state.ctx).find(x => x.id === id);
   repRetried[id] = [...new Set([...(repRetried[id] || []), type])];
+  repRegenerate(id, type);
   rerender();
   showToast(`${REP_TYPES[type].name} for ${repMonthLabel(h.month)} regenerated${repStillFailing(h).length ? '' : '. The email is ready to send'}`, 'refresh-cw');
 }
 // Send email (a held or cancelled month) and Resend email (a sent one). The recipients, CC, subject and message start
-// as the client's monthly settings and can be changed for this email only.
+// as the client's monthly settings and can be changed for this email only. A report whose set-up has changed since it was
+// generated is regenerated with the current set-up (regen), unless the AM picks the original.
 function repSendEmail(id) {
   const cfg = repConfig(state.ctx), h = repHistory(state.ctx).find(x => x.id === id);
-  state.ui.repDraft = { hid: id, types: repSendTypes(h), to: cfg.to.map(r => ({ ...r })), cc: cfg.cc.map(r => ({ ...r })), subject: cfg.subject, message: cfg.message, err: { to: '', cc: '' } };
+  state.ui.repDraft = { hid: id, types: repSendTypes(h), regen: repSendTypes(h).filter(t => repStale(state.ctx, h, t)), to: cfg.to.map(r => ({ ...r })), cc: cfg.cc.map(r => ({ ...r })), subject: cfg.subject, message: cfg.message, err: { to: '', cc: '' } };
   openModal({ title: `${h.status !== 'sent' ? 'Send' : 'Resend'} the ${repMonthLabel(h.month)} email`, desc: 'It is sent as soon as you select Send now. Changes here apply to this email only.', size: 'xl',
     body: '<div id="rep-send-body"></div>',
     actions: [{ label: 'Cancel', kind: 'outline' }, { label: 'Send now', icon: 'send', onClick: repSendNow }] });
@@ -1365,18 +1522,25 @@ function repRenderSend() {
       </section>
     </div>`);
 }
-// One checkbox per report in the email, so the AM can send just the SEM or SMM Report. The last one ticked can't be
+// One checkbox per report in the email, so the AM can send just one of the reports. The last one ticked can't be
 // unticked: an email needs at least one report.
 function repSendTypesHTML(ws, h, d) {
   const all = repSendTypes(h);
   return `<h4 class="rep-send-head" id="rep-send-reps">Reports</h4><div class="rep-send-types" role="group" aria-labelledby="rep-send-reps">${all.map(t => {
       const on = d.types.includes(t), last = on && d.types.length === 1;
-      return `<label class="rep-send-type ${on ? 'on' : ''} ${last ? 'is-locked' : ''}" ${last ? 'title="An email needs at least one report."' : ''}><input type="checkbox" ${on ? 'checked' : ''} ${last ? 'aria-disabled="true" onclick="return false"' : ''} onchange="repDraftType('${t}', this.checked)"><span class="rep-send-type-text"><span class="rep-send-type-name">${esc(REP_TYPES[t].name)}</span><span class="rep-send-file"><i data-lucide="paperclip"></i>${esc(repFileName(ws.id, t, h.month))}</span></span></label>`;
+      const regen = d.regen.includes(t);
+      const stale = !repStale(ws.id, h, t) ? '' : `<div class="rep-send-stale ${regen ? '' : 'is-original'}"><i data-lucide="${regen ? 'refresh-cw' : 'triangle-alert'}"></i><span>${regen ? 'Regenerated with the current set-up when sent' : `The original, generated ${esc(fmtDateTime(h.genAt[t]))}, before the set-up changed`}</span><button type="button" class="rep-link-btn" onclick="repDraftRegen('${t}', ${!regen})">${regen ? 'Send the original' : 'Use the current set-up'}</button></div>`;
+      return `<div class="rep-send-type-wrap"><label class="rep-send-type ${on ? 'on' : ''} ${last ? 'is-locked' : ''}" ${last ? 'title="An email needs at least one report."' : ''}><input type="checkbox" ${on ? 'checked' : ''} ${last ? 'aria-disabled="true" onclick="return false"' : ''} onchange="repDraftType('${t}', this.checked)"><span class="rep-send-type-text"><span class="rep-send-type-name">${esc(REP_TYPES[t].name)}</span><span class="rep-send-file"><i data-lucide="paperclip"></i>${esc(repFileName(ws.id, t, h.month))}</span></span></label>${on ? stale : ''}</div>`;
     }).join('')}</div>`;
 }
 function repDraftType(t, on) {
   const d = state.ui.repDraft, h = repHistory(state.ctx).find(x => x.id === d.hid);
   d.types = repSendTypes(h).filter(x => x === t ? on : d.types.includes(x));
+  repRenderSend();
+}
+function repDraftRegen(t, on) {
+  const d = state.ui.repDraft;
+  d.regen = on ? [...d.regen, t] : d.regen.filter(x => x !== t);
   repRenderSend();
 }
 function repDraftText(field, v) {
@@ -1398,35 +1562,73 @@ function repSendNow() {
     return false;
   }
   const subject = d.subject.trim() || REP_SUBJECT;
-  const entry = { id: uid('rh'), month: h.month, sentAt: repToday().toISOString(), to: d.to.map(r => r.email), cc: d.cc.map(r => r.email), subject, message: d.message, status: 'sent', types: [...d.types] };
+  const cfg = repConfig(state.ctx), now = repToday().toISOString(), fresh = t => d.regen.includes(t) || !h.setup?.[t];
+  const entry = { id: uid('rh'), month: h.month, sentAt: now, to: d.to.map(r => r.email), cc: d.cc.map(r => r.email), subject, message: d.message, status: 'sent', types: [...d.types],
+    base: Object.fromEntries(d.types.map(t => [t, fresh(t) ? repSnap(cfg, t) : h.base[t]])), setup: Object.fromEntries(d.types.map(t => [t, fresh(t) ? repSnap(cfg, t) : h.setup[t]])), genAt: Object.fromEntries(d.types.map(t => [t, fresh(t) ? now : h.genAt[t]])) };
   const i = list.indexOf(h);
   if (h.status !== 'sent' && i >= 0) list[i] = entry; else list.unshift(entry);
   state.ui.repDraft = null;
+  // The PDF open behind the dialog is now the one just sent.
+  delete state.params.current;
   rerender();
   showToast(`${repMonthLabel(h.month)} ${repJoin(d.types.map(t => REP_TYPES[t].short))} email sent to ${d.to.length} ${d.to.length === 1 ? 'recipient' : 'recipients'}`, 'send');
 }
 
-// ---------- PDF viewer. Route params: report=sem|smm, and preview=sample (sample data) or preview=YYYY-MM (a sent report) ----------
+// ---------- PDF viewer. Route params: report=pm|smm, and preview=sample (sample data) or preview=YYYY-MM (a sent report) ----------
 function repOpenSample(type) { state.params = { tab: repTab(), report: type, preview: 'sample' }; rerender(); }
 function repOpenSent(type, month) { state.params = { tab: 'history', report: type, preview: month }; rerender(); }
-function repClosePreview() { const { preview, report, ...rest } = state.params; state.params = rest; rerender(); }
+function repClosePreview() { const { preview, report, current, ...rest } = state.params; state.params = rest; rerender(); }
+// Every real PDF is drawn with the set-up it was generated with (entry.setup), the upcoming one included. current=1: a
+// sent report drawn with the current monthly set-up instead, to check it before resending.
 function repViewArgs() {
   const type = REP_TYPES[state.params.report] ? state.params.report : REP_TYPE_IDS[0], sample = state.params.preview === 'sample';
   const cfg = repConfig(state.ctx), month = sample ? repLastMonth() : state.params.preview;
-  return { wsId: state.ctx, type, cfg, sample, month, upcoming: !sample && month === repNextMonth(cfg) && !repHistory(state.ctx).some(h => h.month === month && h.status === 'sent') };
+  const upcoming = !sample && month === repNextMonth(cfg) && !repHistory(state.ctx).some(h => h.month === month && h.status === 'sent');
+  const entry = sample ? null : repEntry(state.ctx, month, type), current = entry?.status === 'sent' && !!state.params.current;
+  const stored = entry && !current && entry.setup?.[type];
+  return { wsId: state.ctx, type, cfg: stored ? { ...cfg, reports: { ...cfg.reports, [type]: entry.setup[type] } } : cfg, sample, month, upcoming, entry, current, genAt: stored ? entry.genAt[type] : null };
+}
+function repViewRegenerate() {
+  const r = repViewArgs();
+  repRegenerate(r.entry.id, r.type);
+  rerender();
+  showToast(`${REP_TYPES[r.type].name} for ${repMonthLabel(r.month)} regenerated with the current set-up`, 'refresh-cw');
+}
+function repViewCurrent(on) { if (on) state.params.current = 1; else delete state.params.current; rerender(); }
+// The strip under the viewer bar when the monthly set-up has changed since the PDF was generated.
+function repStaleHTML(r) {
+  if (!r.entry || r.current || !repStale(r.wsId, r.entry, r.type)) return '';
+  const t = REP_TYPES[r.type], sent = r.entry.status === 'sent';
+  const text = sent ? `The ${t.name} set-up has changed since this was sent on ${fmtDateTime(r.entry.sentAt)}. Preview it with the current sections and columns, then resend the email.`
+    : `The ${t.name} set-up has changed since this PDF was generated on ${fmtDateTime(r.entry.genAt[r.type])}. Regenerate it to use the current sections and columns${repEdited(r.wsId, r.entry, r.type) ? '. This replaces the edits made to this report' : ''}.`;
+  return `<div class="rep-viewer-stale"><i data-lucide="triangle-alert"></i><span class="grow">${esc(text)}</span>
+    ${sent ? `<button type="button" class="btn btn-outline btn-sm" onclick="repViewCurrent(true)"><i data-lucide="eye"></i>Preview with current set-up</button>`
+      : `<button type="button" class="btn btn-primary btn-sm" onclick="repViewRegenerate()"><i data-lucide="refresh-cw"></i>Regenerate</button>`}</div>`;
 }
 function repViewerHTML() {
-  const r = repViewArgs(), t = REP_TYPES[r.type], ws = wsById(r.wsId);
-  const sentMonths = repHistory(r.wsId).filter(h => h.status === 'sent' && h.types.includes(r.type)).map(h => h.month);
+  const r = repViewArgs(), t = REP_TYPES[r.type], ws = wsById(r.wsId), h = r.entry;
+  const unsent = !!h && h.status !== 'sent', edited = unsent && repEdited(r.wsId, h, r.type);
+  const sentMonths = repHistory(r.wsId).filter(x => x.status === 'sent' && x.types.includes(r.type)).map(x => x.month);
   const months = [...new Set([...sentMonths, ...(r.sample ? [] : [r.month])])].sort().reverse();
+  const gen = h ? `Generated ${fmtDateTime(h.genAt[r.type])}${edited ? ', with edits for this report only' : ''}` : '';
+  const badge = (text, cls = 'rep-upcoming-badge') => ` <span class="${cls}">${text}</span>`;
   return `<div class="rep-viewer" role="dialog" aria-modal="true" aria-label="${esc(t.name)} preview">
     <div class="rep-viewer-bar">
-      <div class="grow"><div class="rep-viewer-title">${r.sample ? `${esc(t.name)} preview <span class="rep-sample-badge">Sample data</span>` : `${esc(repFileName(r.wsId, r.type, r.month))}${r.upcoming ? ' <span class="rep-upcoming-badge">Upcoming</span>' : ''}`}</div>
-        <div class="rep-viewer-sub">${r.sample ? esc(`Made-up names and numbers, to check the sections and columns that are turned on. The real report uses ${ws.name}’s data.`) : r.upcoming ? esc(`Not sent yet: this is what recipients will get on ${fmtDateTime(repSendDate(r.month, r.cfg))}, with ${ws.name}’s data and the current set-up. Change sections, columns or recipients until then.`) : repHistory(r.wsId).some(h => h.month === r.month && h.status === 'cancelled') ? 'Generated, not sent: the send was cancelled during review.' : repHistory(r.wsId).some(h => h.month === r.month && h.status === 'failed') ? 'Generated, not sent yet: the email is held until every report in it has been generated.' : 'As sent. In the product this is the stored PDF; the prototype draws it again.'}</div></div>
-      ${r.sample ? '' : `<select class="select rep-viewer-month" aria-label="Report month" onchange="state.params.preview = this.value; rerender()">${months.map(m => `<option value="${m}" ${m === r.month ? 'selected' : ''}>${esc(repMonthLabel(m))}</option>`).join('')}</select>`}
-      <button type="button" class="btn btn-primary" onclick="repDownload()"><i data-lucide="download"></i>Download PDF</button>
+      <div class="grow"><div class="rep-viewer-title">${r.sample ? `${esc(t.name)} preview${badge('Sample data', 'rep-sample-badge')}` : `${esc(repFileName(r.wsId, r.type, r.month))}${r.upcoming ? badge('Upcoming') : r.current ? badge('Not sent') : ''}${edited ? badge('Edited', 'rep-edited-badge') : ''}`}</div>
+        <div class="rep-viewer-sub">${esc(r.sample ? `Made-up names and numbers, to check the sections and columns that are turned on. The real report uses ${ws.name}’s data.`
+          : r.upcoming ? `${gen}. Recipients get it on ${fmtDateTime(repSendDate(r.month, r.cfg))}, with the numbers brought up to date then. Until then you can edit or regenerate it.`
+          : r.current ? 'With the current set-up. It hasn’t been sent: resend the email to send this version.'
+          : h?.status === 'cancelled' ? `${gen}. Not sent: the send was cancelled during review.`
+          : h?.status === 'failed' ? `${gen}. Not sent yet: the email is held until every report in it has been generated.`
+          : 'As sent. In the product this is the stored PDF; the prototype draws it again.')}</div></div>
+      ${r.sample ? '' : `<select class="select rep-viewer-month" aria-label="Report month" onchange="state.params.preview = this.value; delete state.params.current; rerender()">${months.map(m => `<option value="${m}" ${m === r.month ? 'selected' : ''}>${esc(repMonthLabel(m))}</option>`).join('')}</select>`}
+      ${r.current ? `<button type="button" class="btn btn-outline" onclick="repViewCurrent(false)">Show as sent</button>` : ''}
+      ${unsent ? `<button type="button" class="btn btn-outline" onclick="repEditOnce()"><i data-lucide="sliders-horizontal"></i>Edit this report</button>` : ''}
+      ${r.current ? `<button type="button" class="btn btn-primary" onclick="repSendEmail('${h.id}')"><i data-lucide="send"></i>Resend this version</button>` : ''}
+      <button type="button" class="btn ${r.current ? 'btn-outline' : 'btn-primary'}" onclick="repDownload()"><i data-lucide="download"></i>Download PDF</button>
       <button type="button" class="kebab rep-viewer-close" aria-label="Close preview" onclick="repClosePreview()"><i data-lucide="x"></i></button>
     </div>
+    ${repStaleHTML(r)}
     <div class="rep-viewer-scroll" id="rep-viewer-scroll"><div class="rep-pages" id="rep-pages">${repPages(r).join('')}</div></div>
   </div>`;
 }
@@ -1459,14 +1661,14 @@ function repDownload() {
 registerScreen('reports', {
   contexts: ['agency', 'client'],
   title: () => isAgency() ? 'Reports' : 'Monthly Reports',
-  desc: () => isAgency() ? 'Monthly SEM and SMM reports for your clients: what’s scheduled, what was sent and what needs attention.' : 'Choose which reports this client receives, the sections and columns in each, when they’re sent and who receives them. Only your agency sees this page.',
+  desc: () => isAgency() ? 'Monthly Performance Marketing and Social Media Marketing reports for your clients: what’s scheduled, what was sent and what needs attention.' : 'Choose which reports this client receives, the sections and columns in each, when they’re sent and who receives them. Only your agency sees this page.',
   key: () => isAgency() ? 'agency-reports' : state.params.preview === 'sample' ? 'client-reports-sample' : state.params.preview ? 'client-reports-sent' : `client-reports-${repTab()}`,
   render: () => isAgency() ? repRenderAgency() : repRenderClient(),
   afterRender: () => repFitPages()
 });
 registerDevScreen('Agency', 'agency-reports', 'Reports › Client Reports', () => { state.ctx = null; navigate('reports'); });
 REP_TABS.forEach(t => registerDevScreen('Client workspace', `client-reports-${t.id}`, `Reports › ${t.label}`, () => { state.ctx = devClientCtx(); navigate('reports', { tab: t.id }); }));
-registerDevScreen('Client workspace', 'client-reports-sample', 'Reports › Preview with sample data', () => { state.ctx = devClientCtx(); navigate('reports', { tab: 'sem', report: 'sem', preview: 'sample' }); });
+registerDevScreen('Client workspace', 'client-reports-sample', 'Reports › Preview with sample data', () => { state.ctx = devClientCtx(); navigate('reports', { tab: 'pm', report: 'pm', preview: 'sample' }); });
 registerDevScreen('Client workspace', 'client-reports-sent', 'Reports › Sent report', () => {
   state.ctx = devClientCtx();
   const h = repHistory(state.ctx).find(x => x.status === 'sent');
@@ -1482,7 +1684,7 @@ registerDevToggles('agency-reports', () => [repReviewToggle()]);
   const common = `
 ### Scope and audience
 - **Agency only.** Account managers (AMs) set up each client's reports in Galaxis. Client users never see the Reports page; in Client user view the nav item is hidden and the route sends them to the Dashboard. Clients only receive the PDFs by email.
-- **Two fixed reports per client:** the **SEM Report** (Google Ads) and the **SMM Report** (Facebook Page, Instagram and Meta Ads). Each has fixed sections in a fixed order, with fixed headings, charts and tables. Per client the AM can only turn a report on or off, turn sections on or off, and turn table columns on or off (column order is fixed). No templates and no custom headings (decided 20/11/2026).
+- **Two fixed reports per client:** the **Performance Marketing Report** (Google Ads and Meta Ads, in one PDF) and the **Social Media Marketing Report** (Facebook Page, Instagram and Boosted Posts: posts promoted with Meta Ads). Each has fixed sections in a fixed order, with fixed headings, charts and tables. Per client the AM can only turn a report on or off, turn sections on or off, and turn table columns on or off (column order is fixed). No templates and no custom headings (decided 20/11/2026).
 - **Sources:** a section needs its source linked to the workspace. A section whose source isn't linked can't be turned on. Nothing from a CRM or other integration.
 - **Permissions (agency roles, Team & Access › Agency › Monthly Reports):** View Reports, Set Up Reports (reports, sections, columns, schedule, recipients), Send Reports (resend). Account Manager has all three; Analyst can view.
 - **Mock data:** the dashboard's platform data, scaled to the days in the report month; search terms split from keywords; posts, captions and followers generated per workspace. All names, captions and numbers are placeholders.`;
@@ -1510,16 +1712,18 @@ ${common}
 ### Key functional specifications
 ${body}
 ${extra}` });
-  const summary = `- **Summary card (all tabs):** status, one line on the next send ("The November 2026 SEM and SMM reports will be sent on 3 Dec 2026, 12:00 to 2 recipients"). A failed latest email shows a red banner with the reason, what to do ("Retry the SEM Report, then send the email") and a **Retry SEM** / **Retry SMM** button for each report still failing, plus a "View in Sent Reports" link (left out on that tab). Once every report is regenerated the banner turns blue, "The October 2026 reports are ready to send", with **Send email**.`;
+  const summary = `- **Summary card (all tabs):** status, one line on the next send ("The November 2026 Performance Marketing and Social Media Marketing reports will be sent on 3 Dec 2026, 12:00 PM to 2 recipients"). A failed latest email shows a red banner with the reason, what to do ("Retry the Performance Marketing Report, then send the email") and a **Retry PM** / **Retry SMM** button for each report still failing, plus a "View in Report Log" link (left out on that tab). Once every report is regenerated the banner turns blue, "The October 2026 reports are ready to send", with **Send email**.`;
   const report = type => spec(`Reports › ${REP_TYPES[type].name} (Client workspace, agency only)`, `Turn the ${REP_TYPES[type].name} on or off for this client, and choose which of its fixed sections and table columns are included.`, `
 ${summary}
 - **No set-up step:** every client workspace has this page, with both reports off to begin with. Every section and column starts on. Recipients start with the workspace Owner and a marketing@ address; the account manager is copied in.
-- **Turning a report on needs its source:** the SEM Report needs Google Ads; the SMM Report needs Meta (a Facebook Page, Instagram account or Meta Ads account). Without it the switch stays off, its hint says what is needed, and turning it on opens a dialog: "Link Google Ads first … Link it in Integrations, then turn the SEM Report on." Sections whose source isn't linked are greyed out with the switch disabled.
+- **Turning a report on needs its source:** the Performance Marketing Report needs Google Ads or Meta Ads; the Social Media Marketing Report needs a Facebook Page or Instagram account (boosted posts alone aren't enough). Without it the switch stays off, its hint says what is needed, and turning it on opens a dialog: "Link Google Ads first … Link it in Integrations, then turn the Performance Marketing Report on." Sections whose source isn't linked are greyed out with the switch disabled.
 - **Send the ${REP_TYPES[type].name} every month:** on/off. Off keeps the section choices.
-- **Defaults for a new client (general):** on: SEM Overall performance, Campaign performance, Conversion type breakdown, Age and gender, the Search sections (Search campaigns, ad groups, keywords, search terms, search ads: every SEM client runs Search); SMM Facebook Page, Facebook posts, Instagram, Instagram posts, Meta Ads and All Ads (a table of every Meta ad that ran, right below Meta Ads). Off until the AM turns them on: every other campaign-type section (Performance Max, Demand Gen, Display, YouTube, App install; Meta Awareness, Traffic, Engagement, Lead generation, Sales).
+- **Defaults for a new client (general):** on: Google Ads Overview, Campaign performance, Conversion type breakdown, Age and gender, the Search sections (Search campaigns, ad groups, keywords, search terms, search ads: every Google Ads client runs Search), then Meta Ads Overview and All Meta Ads (a table of every Meta ad that ran, right below it); Social Media Marketing: Facebook Page, Facebook posts, Instagram, Instagram posts and Boosted Posts. Off until the AM turns them on: every other campaign-type section (Performance Max, Demand Gen, Display, YouTube, App install; Meta Awareness, Traffic, Engagement, Lead generation, Sales).
 - **Daily charts:** every campaign-type section offers the same two: Impressions and clicks by day, and Conversions and cost per conversion by day (Meta: Impressions and link clicks by day only, as the sheet has no conversions for Meta). They start on where the sample report had daily charts (Search and Performance Max). Overall performance also has Impressions and clicks by day, for all campaigns.
 - **Sections** (fixed order, fixed headings): the Cover page is always included. Each section has an on/off switch, its platform and what it contains. Sections that are on start **open**; each can be collapsed to one line summarising what's in it ("Summary cards: 8 of 10 · Charts: 1 of 1", "Search campaigns table: 13 of 13 columns"); clicking the title (or its chevron) opens the chips. **Expand all / Collapse all** sits above the list. Turning a section on opens it.
-- **Report off:** the sections stay editable, but their switches and chips turn grey and a note says "The SEM Report is off, so none of these sections are sent. Your choices are kept for when you turn it on."  A section whose source isn't linked is greyed out with the switch disabled and a link to Integrations. With every section off, a warning says the report won't be sent.
+- **Platform in the PDF:** every page's banner carries a white tag with the platform's logo and name (Google Ads, Meta Ads, Facebook Page, Instagram) for the section on that page, and each section heading starts with the platform's logo, so any page shows whose numbers it holds. Boosted Posts pages are tagged Meta Ads.
+- **Platform groups:** consecutive sections from one platform sit in a group with its own switch: Google Ads and Meta Ads in the Performance Marketing Report, Facebook and Instagram in the Social Media Marketing Report (Boosted Posts, a single section, stands alone). The group line says "8 of 14 sections on". Turning a group off hides its sections and leaves them out of the PDF, keeping each section's own choices for when it's turned back on, so a Google-only or Meta-only report is one switch. A group whose platform isn't linked is greyed out with its switch disabled.
+- **Report off:** the sections stay editable, but their switches and chips turn grey and a note says "The Performance Marketing Report is off, so none of these sections are sent. Your choices are kept for when you turn it on."  A section whose source isn't linked is greyed out with the switch disabled and a link to Integrations. With every section off, a warning says the report won't be sent.
 - **Each section that is on shows, in PDF order:** Summary cards, then Charts, then each table's columns.
 - **Summary cards** (the big numbers at the top of a section; Looker Studio calls them scorecards): no switch, always part of the section. The numbers are on/off chips in a fixed order; deselecting every chip leaves the cards out. In the PDF they have no title.
 - **Charts:** on/off chips (e.g. Impressions and clicks by day).
@@ -1528,6 +1732,7 @@ ${summary}
 - **Sorting:** every table is sorted by its first number column that is turned on, highest first (Impr., or Clicks if Impr. is off, and so on; Status and Match type are skipped). Top 10 / Top 20 tables take the top rows by that column. No sort setting.
 - **Columns:** for each table in a section that is on, a row of on/off chips in the fixed column order. The first chip is the name column (Campaign name, Ad group name, Asset group name, Ad set name, Keyword, Search term, Ad preview, Post preview): greyed out with a lock, always shown, can't be turned off. At least one column stays on (the last one can't be turned off). The row's name, and for ads and posts the thumbnail, text and link, always show.
 - **Last month note:** if a table had no rows last month for this client (e.g. no Performance Max campaigns ran), the section says so: empty tables, and sections left with nothing, are left out of the real PDF that month.
+- **Regenerate banner:** once the monthly set-up changes, the tab lists the reports not sent yet that were generated before the change: "The November 2026 (ready for review) and August 2026 (cancelled) Performance Marketing Reports were generated before your changes", noting any with one-off edits (regenerating replaces them). **Regenerate** / **Regenerate 2 reports**, or **Keep as generated** (hidden until the set-up changes again). Each can also be regenerated from its PDF.
 - **Preview with sample data:** opens the PDF with made-up names (Lorem ipsum campaign 1…), lorem ipsum captions and ad text, example.com links and mock numbers, marked "Sample data" on the cover, on every page and in the viewer. Uses the sections and columns turned on; every section that is on shows, as the sample has every kind of campaign.
 
 ### ${REP_TYPES[type].name}: sections in order
@@ -1535,41 +1740,43 @@ ${outline(type)}`, sources + (type === 'smm' ? connection : ''));
   Object.assign(screenSpecs, {
     'agency-reports': spec('Reports — Client Reports (Agency)', 'Every client workspace the AM can see, with the state of its monthly reports, so nothing is missed: which clients have no reports, which are paused and which failed last month.', `
 - **KPI cards:** count of workspaces that are Active, Inactive, and whose last report failed. Each card is also a **filter**: click it to show only those clients (the card is highlighted, "Showing only these", and a "Showing: Last report failed ×" chip sits by the search); click it again or the × to show all.
-- **Table:** Client Workspace, Linked (logos of the linked sources, or "Nothing linked"), Reports (SEM / SMM tags for the reports turned on, or None), Next Send ("November 2026 Report", then a pill: Month in progress (grey) / Ready for review (amber, during the review period) / Cancelled (red) / Not scheduled (grey, with the reason), and the send date and time), Last Sent ("October 2026 Report", then Sent with the date, or Failed), and a **Review** button during the review period. No Status column: the Reports and Next Send columns show it. Sort by name (default) or next send. Search by name, 10 per page.
+- **Table:** Client Workspace, Linked (logos of the linked sources, or "Nothing linked"), Reports (PM / SMM tags for the reports turned on, or None), Next Send ("November 2026 Report", then a pill: Month in progress (grey) / Ready for review (amber, during the review period) / Cancelled (red) / Not scheduled (grey, with the reason), and the send date and time), Last Sent ("October 2026 Report", then Sent with the date, or Failed), and a **Review** button during the review period. No Status column: the Reports and Next Send columns show it. Sort by name (default) or next send. Search by name, 10 per page.
 - **Statuses:** Active (green: a report is on and there is at least 1 recipient) · Inactive (grey), with the reason underneath: No report is turned on / No recipients. A failed latest email shows "Last report failed" in red under the status. Inactive workspaces stay in the list, so the AM can see which clients still need a report.
 - Selecting a row opens that workspace's Reports page.`),
-    'client-reports-sem': report('sem'),
+    'client-reports-pm': report('pm'),
     'client-reports-smm': report('smm'),
     'client-reports-delivery': spec('Reports › Schedule & Recipients (Client workspace, agency only)', 'When the reports are sent, who receives them and what the email says. Changes save as they are made.', `
 ${summary}
-- **One email for both reports:** the SEM and SMM Reports turned on are attached to the same monthly email.
-- **Schedule:** no on/off switch here: each report turned on (SEM / SMM tabs) is sent every month. Set per client: **Send on** (the 1st to the 28th of each month, so every month has the day) and **At** (on the hour, Singapore time). The default is the 3rd at 12:00 pm, by when most late conversions have come in; a "Default" tag shows while it is unchanged, and **Reset to default** once it is changed. Choosing the 1st or 2nd adds a note that late conversions may be missed. Each report covers the previous calendar month. The review period runs from the 1st to the send. The PDFs are made just before sending and their numbers are frozen.
+- **One email for both reports:** the Performance Marketing and Social Media Marketing Reports turned on are attached to the same monthly email.
+- **Schedule:** no on/off switch here: each report turned on (PM / SMM tabs) is sent every month. Set per client: **Send on** (the 1st to the 28th of each month, so every month has the day) and **At** (on the hour, Singapore time). The default is the 3rd at 12:00 PM, by when most late conversions have come in; a "Default" tag shows while it is unchanged, and **Reset to default** once it is changed. Choosing the 1st or 2nd adds a note that late conversions may be missed. Each report covers the previous calendar month. The review period runs from the 1st to the send. The PDFs are made just before sending and their numbers are frozen.
 - **Recipients — To:** client contacts, up to 20, shown as chips (initials, name, email, remove ×). One **Add a recipient** field suggests workspace members as you type (arrow keys and Enter, or click) and also takes any valid email (a name can be typed with it as "Jane Tan <jane@company.com>"; the hint doesn't mention this). An invalid or duplicate email shows an error under the field, cleared as soon as you type again. Without recipients nothing is sent and the status is Inactive.
 - **Recipients — Cc:** anyone copied in, as chips, added with the same kind of field (**Copy someone in**): it suggests agency members assigned to the client and also takes any valid email. An address can only be on the email once (To or Cc); a duplicate or invalid one shows an error under the field.
 - **Picker copy:** To's placeholder is "Choose a workspace member, or type an email"; Cc's is "Choose an agency member, or type an email". On phones (600px and narrower) they shorten to "Member or email" and "Agency member or email", since placeholders can't wrap. No hint under the fields (only "Up to 20 recipients…" when To is full, or an error).
-- **Email:** account manager (cover "Prepared by" and reply-to), subject and message with {client}, {month} and {am} placeholders and a live subject preview; attachments \`{Client}_SEM-Report_{YYYY-MM}.pdf\` and \`{Client}_SMM-Report_{YYYY-MM}.pdf\`. Sent from a Galaxis no-reply address.
+- **Email:** account manager (cover "Prepared by" and reply-to), subject and message with {client}, {month} and {am} placeholders and a live subject preview; attachments \`{Client}_Performance-Marketing-Report_{YYYY-MM}.pdf\` and \`{Client}_Social-Media-Marketing-Report_{YYYY-MM}.pdf\`. Sent from a Galaxis no-reply address.
 - **Failures:** if a source's data can't be fetched (e.g. an expired connection), nothing is sent with missing data. It is tried again daily for 3 days, then marked Failed and the AM is notified.
 - **PDPA:** recipient emails are personal data: only stored for sending, removed with the workspace; the prototype uses placeholder addresses only.`),
-    'client-reports-history': spec('Reports › Sent Reports (Client workspace, agency only)', 'Every monthly email sent for this client, so the AM can see what the client received and resend it.', `
-- **First row: the next report.** While its month is still running: **Month in progress**, with "Preview from 1 Dec" in place of the Preview buttons. From the 1st of the following month until it is sent on the client's send date (the 3rd at 12:00 by default) (the **review period**): **Ready for review**, with **Preview SEM / Preview SMM** (the real report as it will be sent, with the client's data and the current set-up, marked "Upcoming") and **Cancel send** (confirmation; the row then shows **Cancelled** with **Resume send**). Inactive workspaces show Inactive.
-- **Past reports** have visible **View SEM / View SMM** buttons; next to them, **Resend email**. The action buttons sit in three fixed columns (SEM, SMM, send action), so they line up from row to row; nothing is hidden in a menu. Before the month ends the next report's row says "Preview from 1 Dec" instead of a button; during the review period its Preview buttons are the solid, primary call-out. The summary line says the reports are ready to review in Sent Reports.
-- **Agency list:** clients in the review period have a **Review** button that opens their Sent Reports tab, and Next Send shows a "Ready for review" pill with "Sends 3 Dec 2026, 12:00" (or "Cancelled").
+    'client-reports-history': spec('Reports › Report Log (Client workspace, agency only)', 'Every monthly email for this client: the next one, held or cancelled ones and those sent. The AM reviews, edits and regenerates what hasn’t gone out, and sees and resends what the client received.', `
+- **First row: the next report.** While its month is still running: **Month in progress**, with "Preview will be available from 1 Dec 2026" in place of the Preview buttons. From the 1st of the following month until it is sent on the client's send date (the 3rd at 12:00 by default) (the **review period**): **Ready for review**, with **Preview PM / Preview SMM** (the real report as it will be sent, generated on the 1st with the client's data, marked "Upcoming"; it can be edited for that month only or regenerated, see Sent report) and **Cancel send** (confirmation; the row then shows **Cancelled** with **Resume send**). Inactive workspaces show Inactive.
+- **Past reports** have visible **View PM / View SMM** buttons; next to them, **Resend email**. The action buttons sit in three fixed columns (PM, SMM, send action), so they line up from row to row; nothing is hidden in a menu. Before the month ends the next report's row says "Preview will be available from 1 Dec 2026" instead of a button; during the review period its Preview buttons are the solid, primary call-out. The summary line says the reports are ready to review in Report Log.
+- **Agency list:** clients in the review period have a **Review** button that opens their Report Log tab, and Next Send shows a "Ready for review" pill with "Sends 3 Dec 2026, 12:00 PM" (or "Cancelled").
 - Dev toggle **Review period (1st of next month)** shows this state.
-- **Prototype data:** Visual Studio's history shows one of each past status: October Failed (Retry SEM), September Ready to send (the SEM Report was regenerated), August Cancelled (Send email), and July Sent.
-- Each past email: month, status (Sent / Failed with the reason), sent date and time with "To 2 recipients" underneath (hover for the addresses). Which reports were attached shows in the row's View / Retry buttons, so there is no separate Reports or Recipients column: the table and its three action columns fit without scrolling down to a 1180px-wide window. Actions: **View SEM** / **View SMM** (the stored PDF, with the client's real data) and **Resend email** (see Manual sends).
-- **Manual sends (Send email / Resend email, in this table and the banner):** a wide dialog titled "Send the October 2026 email" (or Resend), "Changes here apply to this email only." **Reports:** a plain checkbox per report in that month's email (SEM Report, SMM Report, each with its PDF file name underneath), on one line and ticked, so the AM can send just one; the last one ticked can't be unticked, since an email needs at least one report. Below, two panels side by side (stacked on narrow screens): **Recipients** (To, then Cc, each a picker as on Schedule & Recipients with the people chosen as chips underneath) and **Email** (grey panel: Subject with a live preview, Message). All start as the client's monthly settings. **Send now** with no recipient shows "Add at least one recipient." under To. Cancel and Send now stay pinned to the bottom of the dialog. The sent row records the reports, recipients, CC, subject and message actually used.
-- **A failed email** means a report couldn't be generated (e.g. Google Ads data couldn't be fetched); the email is held, not sent with a missing report. The row has **Retry SEM** / **Retry SMM** for each report that failed (regenerates just that report; the others show **View**), and **Send email**, disabled until no report is still failing. Once every report is regenerated the row shows **Ready to send**. The banner on every tab has the Retry buttons, then Send email, until the email is sent.`),
+- **Prototype data:** Visual Studio's history shows one of each past status: October Failed (Retry PM), September Ready to send (the Performance Marketing Report was regenerated), August Cancelled (Send email), and July Sent.
+- Each past email: month, status (Sent / Failed with the reason), sent date and time with "To 2 recipients" underneath (hover for the addresses). Which reports were attached shows in the row's View / Retry buttons, so there is no separate Reports or Recipients column: the table and its three action columns fit without scrolling down to a 1180px-wide window. Actions: **View PM** / **View SMM** (the stored PDF, with the client's real data) and **Resend email** (see Manual sends).
+- **Manual sends (Send email / Resend email, in this table and the banner):** a wide dialog titled "Send the October 2026 email" (or Resend), "Changes here apply to this email only." **Reports:** a plain checkbox per report in that month's email (Performance Marketing Report, Social Media Marketing Report, each with its PDF file name underneath), on one line and ticked, so the AM can send just one; the last one ticked can't be unticked, since an email needs at least one report. Below, two panels side by side (stacked on narrow screens): **Recipients** (To, then Cc, each a picker as on Schedule & Recipients with the people chosen as chips underneath) and **Email** (grey panel: Subject with a live preview, Message). All start as the client's monthly settings. **Send now** with no recipient shows "Add at least one recipient." under To. Cancel and Send now stay pinned to the bottom of the dialog. The sent row records the reports, recipients, CC, subject and message actually used.
+- **A failed email** means a report couldn't be generated (e.g. Google Ads data couldn't be fetched); the email is held, not sent with a missing report. The row has **Retry PM** / **Retry SMM** for each report that failed (regenerates just that report; the others show **View**), and **Send email**, disabled until no report is still failing. Once every report is regenerated the row shows **Ready to send**. The banner on every tab has the Retry buttons, then Send email, until the email is sent.`),
     'client-reports-sample': spec('Reports › Preview with sample data (Client workspace, agency only)', 'Check the layout of a report, with the sections and columns turned on for this client, without showing real data.', `
-- Opened from **Preview with sample data** on the SEM or SMM Report tab. Link: \`report=sem|smm&preview=sample\`.
+- Opened from **Preview with sample data** on the Performance Marketing or Social Media Marketing Report tab. Link: \`report=pm|smm&preview=sample\`.
 - **Sample data:** made-up names (Lorem ipsum campaign 1, Dolor sit ad group 2…), lorem ipsum captions, search ad text and conversion actions, example.com links, mock numbers for last month. "Sample data" shows on the cover, on every page header, in the file name (\`…_SAMPLE\`) and in the viewer.
 - Every section that is on shows (the sample has every kind of campaign); real reports leave out empty tables.
 
 ### PDF layout (A4 landscape, page by page)
-1. **Cover:** Galaxis, "Monthly SEM Report" / "Monthly SMM Report", client name, month, the linked sources of that report, "Prepared by {AM}, ${AGENCY_ORG.name} · Generated {date}".
+1. **Cover:** OOm (large, top left), "Monthly Performance Marketing Report" / "Monthly Social Media Marketing Report", client name, the dates covered ("1 – 31 October 2026"), the linked sources of that report, "Prepared by {AM}, ${AGENCY_ORG.name} · Generated {date}".
+- **Every other page** has a full-width dark banner across the top: **OOm** large on the left; the client and report ("Visual Studio · Monthly Performance Marketing Report") and the dates covered ("1 – 31 October 2026", for exact dates) on the right. Footer: ${AGENCY_ORG.name} and the page number.
+- **Boosted Posts** (Social Media Marketing, last): Meta ads that promote an existing Facebook or Instagram post (Marketing API: the ad creative's \`effective_object_story_id\`; to be checked whether Instagram-only boosts carry it too). Summary cards (Reach, Impressions, Post engagement, Amount spent) and a table of the boosted posts, on one page. The prototype uses the Engagement campaigns' ads.
 2. Each section turned on, in order: **its heading (and note) starts a new page**; **charts two to a page**; **each table starts on a new page** (or under its heading), with as many rows per page as fit (14 for campaigns and ad groups; 12 for keywords and search terms; 8 for image and video ads, asset groups and Meta ads; 7 for posts; 5 for search ads, which show their text), "continued" on later pages, and a Total row at the end. Subtitle: "Top 10 of 34 keywords that ran in October 2026 · Sorted by Clicks, highest first".
 - **Daily charts (Google Ads and Meta Ads) cover the whole campaign:** from the earliest start date of the campaigns in the chart that ran in the report month (Google \`campaign.start_date\`, Meta \`start_time\`), capped at two months before the report month, to the month's last day. The report month is shaded and labelled; ticks on the 1st and 15th. **Followers** (Facebook only) has two charts: **Followers over time** covers the whole time the agency has managed the client's social media (service start date, up to 12 months) to the end of the report month, with the report month shaded; **Followers this month** covers the report month only, with a dot and line on each day a post went live, so follower changes can be read against posting days (over a long period the post markers are too dense to read). Instagram has no follower charts: the daily follower history can't be pulled, so the charts would need Galaxis to save the count every day.
 - **Conversion type breakdown** (right after Campaign performance, below Conversions by campaign): each campaign with conversions, most first, with its conversion actions (Google \`segments.conversion_action_name\`) indented underneath; a Total row.
-- **Age and gender** (SEM, after Conversion type breakdown): Clicks by age, Clicks by gender, Conversions by age and Conversions by gender, four charts on one page. Google Ads can't group by age and gender in the same query (\`age_range_view\` and \`gender_view\` are separate reports), so they are separate charts. Each includes Unknown.
+- **Age and gender** (Performance Marketing, after Conversion type breakdown): Clicks by age, Clicks by gender, Conversions by age and Conversions by gender, four charts on one page. Google Ads can't group by age and gender in the same query (\`age_range_view\` and \`gender_view\` are separate reports), so they are separate charts. Each includes Unknown.
 - **Report colours** follow OOm's brand, modernised: wine (#A51F4E) for the main series, slate (#3E5468) for a second series and men, blush tints for table headers and the shaded report month, a deep plum-to-wine cover.
 - **Reels watch time (Instagram):** Reels avg. watch time and Reels total watch time, as optional summary cards and Posts and reels table columns (off by default). Reels only (\`ig_reels_avg_watch_time\`, \`ig_reels_video_view_total_time\`); other posts show "—". The average is weighted by each reel's views.
 - **Wide tables are never split:** type gets smaller as columns are added (9+ columns, 12+ columns, 16+ columns such as YouTube); readers can zoom into the PDF.
@@ -1578,9 +1785,15 @@ ${summary}
 - No month-on-month comparison and no definitions page (decided 20/11/2026).
 - **Download PDF** in the prototype opens the browser's print dialog (Save as PDF; links stay clickable).`),
     'client-reports-sent': spec('Reports › Sent report (Client workspace, agency only)', 'See a PDF exactly as the client received it.', `
-- Opened from **View SEM Report / View SMM Report** in Sent Reports. Link: \`report=sem|smm&preview=YYYY-MM\`. The month can be changed to any other month that report was sent.
-- In the product this is the stored PDF; the prototype draws it again with the client's mock data and current sections.
+- Opened from **View Performance Marketing Report / View Social Media Marketing Report** in Report Log. Link: \`report=pm|smm&preview=YYYY-MM\`. The month can be changed to any other month that report was sent.
+- In the product this is the stored PDF; the prototype draws it again with the client's mock data and the sections and columns it was generated with (each email keeps that set-up), not the current ones.
 - Tables with no rows that month, and sections left with nothing, are left out.
+- **Each PDF keeps its set-up:** the monthly set-up it was generated from, and what is actually in it (that set-up plus any one-off edits). The upcoming report is generated on the 1st, when its review period starts (numbers are brought up to date just before it is sent, keeping its sections and columns).
+- **Edit this report** (every email not sent yet: Ready for review, Failed, Ready to send, Cancelled): a dialog with the same section, chart and column controls as the report's tab, sections closed to start. "Differs from the monthly Performance Marketing Report set-up" with **Reset to monthly set-up** when it does. **Also apply to future reports** (off by default) also updates the monthly set-up. **Apply and regenerate** redraws the PDF; at least one section must stay on ("Turn on at least one section."). The PDF then shows an **Edited** badge, "with edits for this report only" in the line under its name, and its Report Log row says "Performance Marketing Report edited for this month only".
+- **Monthly set-up changed since the PDF was generated:** an amber strip under the bar.
+  - **Not sent yet:** "…has changed since this PDF was generated on 3 Nov 2026, 12:00 PM" with **Regenerate** (adds "This replaces the edits made to this report" when there are some). **Retry** also regenerates from the current set-up.
+  - **Sent:** the PDF stays as sent. The strip offers **Preview with current set-up**: the report with the current set-up, marked "Not sent", with **Show as sent** and **Resend this version**.
+- **Send / Resend email** with a changed set-up: under that report's checkbox, "Regenerated with the current set-up when sent" with **Send the original** (or, after switching, the original's generation time with **Use the current set-up**). The sent row keeps the set-up actually sent.
 - **Download PDF** as in the sample preview.`)
   });
 })();

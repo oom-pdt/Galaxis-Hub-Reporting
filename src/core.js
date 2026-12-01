@@ -137,7 +137,7 @@ function q(s) { return esc(String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, 
 function fmtMoney(n, dp = 0) { return '$' + Number(n || 0).toLocaleString('en-SG', { minimumFractionDigits: dp, maximumFractionDigits: dp }); }
 function fmtNum(n) { return Number(n || 0).toLocaleString('en-SG'); }
 function fmtPct(n, dp = 2) { return `${Number(n || 0).toFixed(dp)}%`; }
-// Dates follow the Figma copy: "02 Jan 2026" and "6 Sep 2026, 11:32" (day first, SGT).
+// Dates follow the Figma copy: "02 Jan 2026" and "6 Sep 2026, 11:32 AM" (day first, 12-hour clock, SGT).
 // Fixed month names: en-GB renders September as "Sept", which Figma does not use.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function sgtParts(d) {
@@ -155,7 +155,9 @@ function fmtDate(v) {
 function fmtDateTime(v) {
   if (!v) return '—';
   const p = sgtParts(toDate(v));
-  return `${Number(p.day)} ${MONTHS[p.month - 1]} ${p.year}, ${p.hour === '24' ? '00' : p.hour}:${p.minute}`;
+  const h = Number(p.hour) % 24;
+  // Non-breaking spaces keep the date and the time whole, so a tight column breaks only after the comma.
+  return `${Number(p.day)}\u00a0${MONTHS[p.month - 1]}\u00a0${p.year}, ${h % 12 || 12}:${p.minute}\u00a0${h < 12 ? 'AM' : 'PM'}`;
 }
 function initials(name) { return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase(); }
 function uid(prefix) { return `${prefix}-${Math.random().toString(36).slice(2, 8)}`; }
